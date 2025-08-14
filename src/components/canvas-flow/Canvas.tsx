@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Canvas.tsx
 'use client';
 
-import React, { useContext, useRef, useState } from 'react';
+import React, { useContext, useRef } from 'react';
 import { CanvasContext, CanvasElement } from './CanvasProvider';
 import { cn } from '@/lib/utils';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
@@ -61,12 +61,13 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = moveEvent.clientX - initialMouseX;
       const dy = moveEvent.clientY - initialMouseY;
-      updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy });
+      updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
     };
 
     const handleMouseUp = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      updateElement(element.id, { x: element.x, y: element.y }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -107,13 +108,14 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       }
       
       if (newWidth > 10 && newHeight > 10) {
-        updateElement(element.id, { width: newWidth, height: newHeight, x: newX, y: newY });
+        updateElement(element.id, { width: newWidth, height: newHeight, x: newX, y: newY }, false);
       }
     };
     
     const handleMouseUp = () => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
+        updateElement(element.id, { width: element.width, height: element.height, x: element.x, y: element.y }, true);
     };
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
@@ -132,12 +134,13 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const handleMouseMove = (moveEvent: MouseEvent) => {
         const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
         const rotation = initialRotation + (currentAngle - startAngle);
-        updateElement(element.id, { rotation });
+        updateElement(element.id, { rotation }, false);
     };
 
     const handleMouseUp = () => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
+        updateElement(element.id, { rotation: element.rotation }, true);
     };
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
@@ -174,8 +177,11 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
               style={{
                 ...contentStyle,
                 color: element.data.color,
+                fontFamily: element.data.fontFamily,
                 fontSize: `${element.data.fontSize}px`,
-                textAlign: 'left',
+                fontWeight: element.data.fontWeight,
+                fontStyle: element.data.fontStyle,
+                textAlign: element.data.textAlign,
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word'
               }}
@@ -250,9 +256,12 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
 export function Canvas() {
   const { elements, canvasSize, backgroundColor, deselectAll, activeTool } = useContext(CanvasContext);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   return (
     <div
+      id="canvas"
+      ref={canvasRef}
       className={cn("relative bg-card shadow-lg", {
         'cursor-crosshair': activeTool === 'pen',
         'cursor-default': activeTool !== 'pen',

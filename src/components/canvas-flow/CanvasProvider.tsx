@@ -5,6 +5,9 @@ import React, { createContext, useState, useCallback, ReactNode, useRef } from '
 
 export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle' | 'line' | 'path';
 export type ActiveTool = 'select' | 'pen';
+export type FontWeight = 'normal' | 'bold';
+export type FontStyle = 'normal' | 'italic';
+export type TextAlign = 'left' | 'center' | 'right';
 
 export interface CanvasElement {
   id: string;
@@ -17,6 +20,10 @@ export interface CanvasElement {
   data: {
     text?: string;
     fontSize?: number;
+    fontFamily?: string;
+    fontWeight?: FontWeight;
+    fontStyle?: FontStyle;
+    textAlign?: TextAlign;
     color?: string;
     src?: string;
     borderRadius?: number;
@@ -25,10 +32,15 @@ export interface CanvasElement {
   };
 }
 
+interface HistoryState {
+  elements: CanvasElement[];
+  selectedElementId: string | null;
+}
+
 interface CanvasContextType {
   elements: CanvasElement[];
   addElement: (type: ElementType, data: Partial<CanvasElement['data']>) => void;
-  updateElement: (id: string, updates: Partial<CanvasElement>) => void;
+  updateElement: (id: string, updates: Partial<CanvasElement>, recordHistory?: boolean) => void;
   deleteElement: (id: string) => void;
   selectedElementId: string | null;
   selectElement: (id: string) => void;
@@ -43,6 +55,10 @@ interface CanvasContextType {
   sendBackward: (id: string) => void;
   isDrawing: boolean;
   setIsDrawing: (isDrawing: boolean) => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -75,6 +91,46 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [isDrawing, setIsDrawing] = useState(false);
   const drawingElementRef = useRef<CanvasElement | null>(null);
 
+  const [history, setHistory] = useState<HistoryState[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const isUpdatingFromHistory = useRef(false);
+
+  const recordHistory = (newElements: CanvasElement[], newSelectedId: string | null) => {
+    if (isUpdatingFromHistory.current) return;
+    const newHistory = history.slice(0, historyIndex + 1);
+    newHistory.push({ elements: newElements, selectedElementId: newSelectedId });
+    setHistory(newHistory);
+    setHistoryIndex(newHistory.length - 1);
+  };
+  
+  const undo = () => {
+    if (historyIndex > 0) {
+      isUpdatingFromHistory.current = true;
+      const newIndex = historyIndex - 1;
+      const prevState = history[newIndex];
+      setElements(prevState.elements);
+      setSelectedElementId(prevState.selectedElementId);
+      setHistoryIndex(newIndex);
+      requestAnimationFrame(() => {
+        isUpdatingFromHistory.current = false;
+      });
+    }
+  };
+  
+  const redo = () => {
+    if (historyIndex < history.length - 1) {
+      isUpdatingFromHistory.current = true;
+      const newIndex = historyIndex + 1;
+      const nextState = history[newIndex];
+      setElements(nextState.elements);
+      setSelectedElementId(nextState.selectedElementId);
+      setHistoryIndex(newIndex);
+      requestAnimationFrame(() => {
+        isUpdatingFromHistory.current = false;
+      });
+    }
+  };
+
   const addElement = useCallback((type: ElementType, data: Partial<CanvasElement['data']>) => {
     const newElement: CanvasElement = {
       id: crypto.randomUUID(),
@@ -87,6 +143,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       data: {
         color: '#9F5BBA',
         fontSize: 24,
+        fontFamily: 'Inter',
+        fontWeight: 'normal',
+        fontStyle: 'normal',
+        textAlign: 'left',
         text: 'Hello World',
         borderRadius: 0,
         ...data,
@@ -105,13 +165,18 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         newElement.height = 150;
     }
 
-    setElements((prev) => [...prev, newElement]);
+    setElements((prev) => {
+      const newElements = [...prev, newElement];
+      recordHistory(newElements, newElement.id);
+      return newElements;
+    });
     setSelectedElementId(newElement.id);
-  }, [canvasSize]);
+  }, [canvasSize, historyIndex, history]);
 
-  const updateElement = useCallback((id: string, updates: Partial<CanvasElement>) => {
-    setElements((prev) =>
-      prev.map((el) => {
+  const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
+    setElements((prev) => {
+      let newElements: CanvasElement[] | null = null;
+      const updatedElements = prev.map((el) => {
         if (el.id === id) {
           const updatedEl = { ...el, ...updates };
           if(updates.data) {
@@ -120,12 +185,24 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
           return updatedEl;
         }
         return el;
-      })
-    );
-  }, []);
+      });
+      
+      if (record) {
+          newElements = updatedElements;
+      }
+      if (newElements) {
+        recordHistory(newElements, id);
+      }
+      return updatedElements;
+    });
+  }, [history, historyIndex]);
 
   const deleteElement = (id: string) => {
-    setElements((prev) => prev.filter((el) => el.id !== id));
+    setElements((prev) => {
+      const newElements = prev.filter((el) => el.id !== id);
+      recordHistory(newElements, null);
+      return newElements;
+    });
     if(selectedElementId === id) {
       setSelectedElementId(null);
     }
@@ -148,7 +225,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       } else if (direction === 'backward') {
         newElements.unshift(element);
       }
-      
+      recordHistory(newElements, id);
       return newElements;
     });
   }
@@ -162,6 +239,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const deselectAll = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('aside')) return;
     if (activeTool === 'select') {
       setSelectedElementId(null);
       return;
@@ -188,6 +266,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             }
         };
         drawingElementRef.current = newElement;
+        
         setElements(prev => [...prev, newElement]);
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
@@ -208,13 +287,17 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
                     ...drawingElementRef.current.data,
                     points: newPoints.map(p => ({ x: p.x - minX, y: p.y - minY }))
                 }
-            });
+            }, false); // don't record history while drawing
         };
     
         const handleMouseUp = () => {
             setIsDrawing(false);
-            if (drawingElementRef.current && drawingElementRef.current.data.points && drawingElementRef.current.data.points.length < 2) {
-              deleteElement(drawingElementRef.current.id)
+            if (drawingElementRef.current) {
+              if (drawingElementRef.current.data.points && drawingElementRef.current.data.points.length < 2) {
+                deleteElement(drawingElementRef.current.id)
+              } else {
+                recordHistory(elements, drawingElementRef.current.id);
+              }
             }
             drawingElementRef.current = null;
             setActiveTool('select');
@@ -248,7 +331,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     bringForward,
     sendBackward,
     isDrawing,
-    setIsDrawing
+    setIsDrawing,
+    undo,
+    redo,
+    canUndo: historyIndex > 0,
+    canRedo: historyIndex < history.length - 1
   };
 
   return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;

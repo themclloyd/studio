@@ -2,11 +2,21 @@
 'use client';
 
 import { useContext } from 'react';
-import { CanvasContext } from './CanvasProvider';
+import { CanvasContext, FontWeight, FontStyle, TextAlign } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { Separator } from '../ui/separator';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
+import { Bold, Italic, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
+import { Button } from '../ui/button';
 
 export function PropertiesPanel() {
   const { getSelectedElement, updateElement, backgroundColor, setBackgroundColor } = useContext(CanvasContext);
@@ -14,13 +24,21 @@ export function PropertiesPanel() {
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['color', 'fontSize', 'text', 'borderRadius', 'strokeWidth'].includes(prop)) {
+      if (['color', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
       }
     }
   };
+
+  const handleToggle = (prop: 'fontWeight' | 'fontStyle', value: string) => {
+    if (!selectedElement || selectedElement.type !== 'text') return;
+    const currentVal = selectedElement.data[prop];
+    const defaultVal = prop === 'fontWeight' ? 'normal' : 'normal';
+    const activeVal = prop === 'fontWeight' ? 'bold' : 'italic';
+    handleUpdate(prop, currentVal === activeVal ? defaultVal : activeVal)
+  }
   
   const renderElementProperties = () => {
     if (!selectedElement) return null;
@@ -88,17 +106,50 @@ export function PropertiesPanel() {
         )}
 
         {selectedElement.type === 'text' && (
-          <div className="space-y-4">
-            <h4 className="font-medium">Text</h4>
-            <div>
-              <Label htmlFor="text-content">Content</Label>
-              <Input id="text-content" type="text" value={selectedElement.data.text} onChange={(e) => handleUpdate('text', e.target.value)} />
+          <>
+            <Separator />
+            <div className="space-y-4">
+              <h4 className="font-medium">Text</h4>
+              <div>
+                <Label htmlFor="text-content">Content</Label>
+                <Input id="text-content" type="text" value={selectedElement.data.text} onChange={(e) => handleUpdate('text', e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="font-family">Font</Label>
+                <Select value={selectedElement.data.fontFamily || 'Inter'} onValueChange={(val) => handleUpdate('fontFamily', val)}>
+                  <SelectTrigger id="font-family">
+                    <SelectValue placeholder="Select font" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Inter">Inter</SelectItem>
+                    <SelectItem value="serif">Serif</SelectItem>
+                    <SelectItem value="monospace">Monospace</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="font-size">Font Size</Label>
+                  <Input id="font-size" type="number" value={selectedElement.data.fontSize} onChange={(e) => handleUpdate('fontSize', parseInt(e.target.value))} />
+                </div>
+              </div>
+              <div className='flex gap-2'>
+                <ToggleGroup type="multiple" value={[selectedElement.data.fontWeight || 'normal', selectedElement.data.fontStyle || 'normal']}>
+                  <ToggleGroupItem value="bold" aria-label="Toggle bold" onClick={() => handleToggle('fontWeight', 'bold')} >
+                    <Bold className="h-4 w-4" />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="italic" aria-label="Toggle italic" onClick={() => handleToggle('fontStyle', 'italic')} >
+                    <Italic className="h-4 w-4" />
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                 <ToggleGroup type="single" value={selectedElement.data.textAlign || 'left'} onValueChange={(value: TextAlign) => value && handleUpdate('textAlign', value)} aria-label="Text alignment">
+                    <ToggleGroupItem value="left" aria-label="Left aligned"><AlignLeft className="h-4 w-4" /></ToggleGroupItem>
+                    <ToggleGroupItem value="center" aria-label="Center aligned"><AlignCenter className="h-4 w-4" /></ToggleGroupItem>
+                    <ToggleGroupItem value="right" aria-label="Right aligned"><AlignRight className="h-4 w-4" /></ToggleGroupItem>
+                </ToggleGroup>
+              </div>
             </div>
-            <div>
-              <Label htmlFor="font-size">Font Size</Label>
-              <Input id="font-size" type="number" value={selectedElement.data.fontSize} onChange={(e) => handleUpdate('fontSize', parseInt(e.target.value))} />
-            </div>
-          </div>
+          </>
         )}
 
         {selectedElement.type === 'path' && (
