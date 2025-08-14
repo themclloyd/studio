@@ -135,10 +135,68 @@ const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate
   )
 };
 
+const ColorStylesPanel = ({ savedColors, onAddColor, onRemoveColor }: { savedColors: string[], onAddColor: (color: string) => void, onRemoveColor: (index: number) => void}) => {
+    const { background } = useContext(CanvasContext);
+    
+    return (
+        <div className="space-y-2">
+            <div className="flex justify-between items-center">
+                <h4 className="font-medium">Color Styles</h4>
+                <Button onClick={() => onAddColor(background.value)} size="sm">
+                    <Plus className="h-4 w-4 mr-2" /> Add Current
+                </Button>
+            </div>
+            {savedColors.length > 0 ? (
+                <div className="grid grid-cols-5 gap-2">
+                    {savedColors.map((color, index) => (
+                        <div key={index} className="relative group">
+                             <div 
+                                className="h-10 w-full rounded border"
+                                style={{ backgroundColor: color }}
+                             />
+                             <button onClick={() => onRemoveColor(index)} className="absolute top-0 right-0 -m-1 bg-red-500 rounded-full h-4 w-4 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                <X className="h-3 w-3 text-white" />
+                             </button>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <p className="text-xs text-muted-foreground text-center py-2">No saved colors yet.</p>
+            )}
+        </div>
+    )
+}
+
+const SavedColorSwatches = ({ onSelectColor }: { onSelectColor: (color: string) => void }) => {
+    // This is a placeholder. In a real app, this would come from context or props.
+    const [savedColors] = useState<string[]>(['#9F5BBA', '#46B5D1', '#FBBF24', '#3B82F6', '#10B981', '#EF4444']);
+
+    if (savedColors.length === 0) return null;
+
+    return (
+        <div className="space-y-2 pt-4">
+            <Label>Color Styles</Label>
+            <div className="flex flex-wrap gap-2">
+                {savedColors.map(color => (
+                     <button
+                        key={color}
+                        type="button"
+                        onClick={() => onSelectColor(color)}
+                        className="h-8 w-8 rounded-full border-2 border-border transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                        style={{ backgroundColor: color }}
+                        aria-label={`Apply color ${color}`}
+                      />
+                ))}
+            </div>
+        </div>
+    )
+}
+
 
 export function PropertiesPanel() {
   const { getSelectedElement, updateElement, background, setBackground, deleteElement } = useContext(CanvasContext);
   const selectedElement = getSelectedElement();
+  const [savedColors, setSavedColors] = useState<string[]>(['#9F5BBA', '#46B5D1', '#FBBF24', '#ffffff', '#111827']);
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
@@ -162,6 +220,30 @@ export function PropertiesPanel() {
     'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 
     'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'
   ];
+
+  const handleApplySavedColor = (color: string) => {
+     if (selectedElement) {
+        if (selectedElement.type === 'text') {
+            handleUpdate('color', color);
+        } else if (selectedElement.type === 'path') {
+            handleUpdate('fillColor', color);
+        } else {
+            const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
+            handleUpdate('background', newBackground);
+        }
+     }
+  }
+  
+  const handleAddColor = (color: string) => {
+    if (!savedColors.includes(color)) {
+      setSavedColors(prev => [...prev, color]);
+    }
+  }
+
+  const handleRemoveColor = (index: number) => {
+    setSavedColors(prev => prev.filter((_, i) => i !== index));
+  }
+
 
   const renderElementProperties = () => {
     if (!selectedElement) return null;
@@ -232,7 +314,10 @@ export function PropertiesPanel() {
                   <Separator />
 
                   {selectedElement.type !== 'text' && selectedElement.type !== 'path' && (
-                    <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
+                    <>
+                      <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
+                      <SavedColorSwatches onSelectColor={handleApplySavedColor} />
+                    </>
                   )}
                    {selectedElement.type === 'rect' && (
                     <div className="space-y-2 pt-4">
@@ -284,6 +369,7 @@ export function PropertiesPanel() {
                         <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
                         <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
                       </div>
+                      <SavedColorSwatches onSelectColor={handleApplySavedColor} />
                   </div>
                   <div>
                     <Label htmlFor="text-content">Content</Label>
@@ -345,6 +431,7 @@ export function PropertiesPanel() {
                           <Input id="fillColor" className="p-1 h-8" type="color" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} />
                           <Input type="text" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} className="h-8" />
                         </div>
+                        <SavedColorSwatches onSelectColor={handleApplySavedColor} />
                     </div>
                     <Separator />
                     <h4 className="font-medium">Stroke</h4>
@@ -386,13 +473,17 @@ export function PropertiesPanel() {
       {selectedElement ? (
         renderElementProperties()
       ) : (
-        <div className='p-6'>
-            <h3 className="text-lg font-semibold">Canvas</h3>
-            <Separator className='my-4' />
-            <div className="space-y-4">
-                <h4 className="font-medium">Background</h4>
-                <BackgroundPanel style={background} onUpdate={setBackground} />
+        <div className='p-6 space-y-6'>
+            <div>
+                <h3 className="text-lg font-semibold">Canvas</h3>
+                <Separator className='my-4' />
+                <div className="space-y-4">
+                    <h4 className="font-medium">Background</h4>
+                    <BackgroundPanel style={background} onUpdate={setBackground} />
+                </div>
             </div>
+             <Separator />
+            <ColorStylesPanel savedColors={savedColors} onAddColor={handleAddColor} onRemoveColor={handleRemoveColor} />
         </div>
       )}
     </aside>
