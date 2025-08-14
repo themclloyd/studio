@@ -70,10 +70,11 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
     
-    // Store initial positions of all selected elements for batched updates
     const selectedElements = getSelectedElements();
     const initialPositions = selectedElements.map(el => ({ id: el.id, x: el.x, y: el.y }));
     
+    let finalPositions = initialPositions;
+
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = (moveEvent.clientX - initialMouseX) / zoom;
       const dy = (moveEvent.clientY - initialMouseY) / zoom;
@@ -83,25 +84,21 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         x: initial.x + dx,
         y: initial.y + dy
       }));
+      finalPositions = updatedPositions;
 
-      // Use the new batch update function for smoother dragging
       updateMultipleElements(updatedPositions, false);
     };
   
-    const handleMouseUp = (upEvent: MouseEvent) => {
+    const handleMouseUp = () => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
         
-        const finalDx = (upEvent.clientX - initialMouseX) / zoom;
-        const finalDy = (upEvent.clientY - initialMouseY) / zoom;
-        
-        if (finalDx !== 0 || finalDy !== 0) {
-            const finalPositions = initialPositions.map(initial => ({
-                id: initial.id,
-                x: initial.x + finalDx,
-                y: initial.y + finalDy
-            }));
-            // Final update to record history with batched data
+        const hasMoved = finalPositions.some((final, index) => {
+          const initial = initialPositions[index];
+          return final.x !== initial.x || final.y !== initial.y;
+        });
+
+        if (hasMoved) {
             updateMultipleElements(finalPositions, true);
         }
     };
@@ -122,92 +119,50 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const cx = x + width / 2;
     const cy = y + height / 2;
     
-    // Get the initial coordinates of all 4 corners
-    const corners = {
-      tl: { x: x, y: y },
-      tr: { x: x + width, y: y },
-      bl: { x: x, y: y + height },
-      br: { x: x + width, y: y + height },
-    };
-
     // The pivot is the corner opposite to the one being dragged
-    const pivotCornerName = { tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' }[corner];
-    const pivot = corners[pivotCornerName];
-
-    let finalState = { x, y, width, height };
+    const pivot = {
+      x: cx + (corner.includes('l') ? width/2 : -width/2) * cos - (corner.includes('t') ? height/2 : -height/2) * sin,
+      y: cy + (corner.includes('l') ? width/2 : -width/2) * sin + (corner.includes('t') ? height/2 : -height/2) * cos,
+    };
+    
+    let finalState: Partial<CanvasElement> = { x, y, width, height };
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const mx = moveEvent.clientX;
-      const my = moveEvent.clientY;
       const canvasRect = (document.getElementById('canvas')?.getBoundingClientRect() ?? { left: 0, top: 0 });
+      const mx = (moveEvent.clientX - canvasRect.left) / zoom;
+      const my = (moveEvent.clientY - canvasRect.top) / zoom;
+
+      // Un-rotate the mouse coordinates to be relative to the element's frame
+      const dx = mx - pivot.x;
+      const dy = my - pivot.y;
+      const rotatedDx = dx * cos + dy * sin;
+      const rotatedDy = -dx * sin + dy * cos;
+
+      let newWidth = Math.abs(rotatedDx);
+      let newHeight = Math.abs(rotatedDy);
       
-      const currentMouseX = (mx - canvasRect.left) / zoom;
-      const currentMouseY = (my - canvasRect.top) / zoom;
-
-      // Rotate the mouse position into the element's coordinate system
-      const rotatedMouseX = cx + (currentMouseX - cx) * cos + (currentMouseY - cy) * sin;
-      const rotatedMouseY = cy + (currentMouseY - cy) * cos - (currentMouseX - cx) * sin;
-
-      let newWidth, newHeight;
-      let newX, newY;
-      
-      // Calculate new width and height based on the dragged corner
-      if (corner.includes('l')) {
-        newWidth = pivot.x - rotatedMouseX;
-        newX = rotatedMouseX;
-      } else {
-        newWidth = rotatedMouseX - pivot.x;
-        newX = pivot.x;
-      }
-
-      if (corner.includes('t')) {
-        newHeight = pivot.y - rotatedMouseY;
-        newY = rotatedMouseY;
-      } else {
-        newHeight = rotatedMouseY - pivot.y;
-        newY = pivot.y;
-      }
-
       // Handle aspect ratio lock
       if (moveEvent.shiftKey) {
         const originalAspectRatio = width / height;
         if (newWidth / newHeight > originalAspectRatio) {
           newHeight = newWidth / originalAspectRatio;
-           if (corner.includes('t')) {
-              newY = pivot.y - newHeight;
-            }
         } else {
           newWidth = newHeight * originalAspectRatio;
-           if (corner.includes('l')) {
-              newX = pivot.x - newWidth;
-            }
         }
       }
-      
-      // Prevent negative dimensions
-      if (newWidth < 0) {
-        newWidth = Math.abs(newWidth);
-        newX -= newWidth;
-      }
-      if (newHeight < 0) {
-        newHeight = Math.abs(newHeight);
-        newY -= newHeight;
-      }
-      
+
        if (newWidth < 10) newWidth = 10;
        if (newHeight < 10) newHeight = 10;
-
-      // Calculate the new center of the unrotated box
-      const newCenterX = newX + newWidth / 2;
-      const newCenterY = newY + newHeight / 2;
-
-      // Rotate the new center back to the world coordinate system
-      const finalCenterX = cx + (newCenterX - cx) * cos - (newCenterY - cy) * sin;
-      const finalCenterY = cy + (newCenterX - cx) * sin + (newCenterY - cy) * cos;
       
-      const finalX = finalCenterX - newWidth / 2;
-      const finalY = finalCenterY - newHeight / 2;
+      const newCx = pivot.x + (rotatedDx / 2);
+      const newCy = pivot.y + (rotatedDy / 2);
       
+      const finalCx = newCx * cos - newCy * sin - (pivot.x * cos - pivot.y * sin) + pivot.x;
+      const finalCy = newCx * sin + newCy * cos - (pivot.x * sin + pivot.y * cos) + pivot.y;
+
+      const finalX = finalCx - newWidth / 2;
+      const finalY = finalCy - newHeight / 2;
+
       finalState = { x: finalX, y: finalY, width: newWidth, height: newHeight };
       updateElement(element.id, finalState, false);
     };
