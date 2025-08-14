@@ -1,7 +1,7 @@
 // @/components/canvas-flow/PropertiesPanel.tsx
 'use client';
 
-import { useContext, useState } from 'react';
+import { useContext } from 'react';
 import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode, TextStyle } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
-import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Trash2 } from 'lucide-react';
+import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Trash2, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
@@ -158,33 +158,8 @@ const SavedColorSwatches = ({ onSelectColor }: { onSelectColor: (color: string) 
     )
 }
 
-const SavedTextSwatches = ({ onSelectStyle }: { onSelectStyle: (style: TextStyle) => void }) => {
-    const { savedTextStyles } = useContext(CanvasContext);
-    if (savedTextStyles.length === 0) return null;
-
-    return (
-        <div className="space-y-2 pt-4">
-            <Label>Text Styles</Label>
-            <div className="space-y-1">
-                {savedTextStyles.map(style => (
-                     <button
-                        key={style.name}
-                        type="button"
-                        onClick={() => onSelectStyle(style)}
-                        className="w-full text-left p-2 rounded-md hover:bg-accent"
-                        aria-label={`Apply style ${style.name}`}
-                      >
-                         <p style={{fontFamily: style.fontFamily, fontWeight: style.fontWeight, fontStyle: style.fontStyle}}>{style.name}</p>
-                      </button>
-                ))}
-            </div>
-        </div>
-    )
-}
-
-
 export function PropertiesPanel() {
-  const { getSelectedElement, updateElement, background, setBackground, deleteElement, addTextStyle } = useContext(CanvasContext);
+  const { getSelectedElement, updateElement, background, setBackground, deleteElement } = useContext(CanvasContext);
   const selectedElement = getSelectedElement();
   
   const handleUpdate = (prop: string, value: any) => {
@@ -368,15 +343,6 @@ export function PropertiesPanel() {
             <AccordionItem value="text">
                 <AccordionTrigger className='px-6'>Text</AccordionTrigger>
                 <AccordionContent className="px-6 space-y-4">
-                  <div className='flex justify-between items-center'>
-                      <Label>Save Style</Label>
-                      <Button variant="outline" size="sm" onClick={() => addTextStyle()}>
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 mr-2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save Current Style
-                      </Button>
-                  </div>
-                  <SavedTextSwatches onSelectStyle={handleApplyTextStyle} />
-                  <Separator />
-
                   <div>
                       <Label htmlFor="color">Color</Label>
                       <div className="flex items-center gap-2">
