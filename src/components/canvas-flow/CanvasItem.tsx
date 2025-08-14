@@ -6,11 +6,11 @@ import { CanvasContext, CanvasElement } from './CanvasProvider';
 import { cn } from '@/lib/utils';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 
-const ResizeHandle = ({ onMouseDown, className }: { onMouseDown: React.MouseEventHandler, className: string }) => (
+const ResizeHandle = ({ onMouseDown, className, cursor }: { onMouseDown: React.MouseEventHandler, className: string, cursor: string }) => (
   <div
     className={cn("absolute w-4 h-4 bg-white border-2 border-primary rounded-full", className)}
     onMouseDown={onMouseDown}
-    style={{ transform: 'translate(-50%, -50%)' }}
+    style={{ transform: 'translate(-50%, -50%)', cursor }}
   />
 );
 
@@ -208,7 +208,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     let finalRotation = initialRotation;
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-        const currentAngle = Math.atan2(moveEvent.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+        const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
         let newRotation = initialRotation + (currentAngle - startAngle);
         if (moveEvent.shiftKey) {
             newRotation = Math.round(newRotation / 15) * 15;
@@ -413,10 +413,10 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             {showResizeAndRotateHandles && (
               <>
                 <RotationHandle onMouseDown={handleRotateStart}/>
-                <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
-                <ResizeHandle className="top-0 right-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'tr')} />
-                <ResizeHandle className="bottom-0 left-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'bl')} />
-                <ResizeHandle className="bottom-0 right-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
+                <ResizeHandle className="top-0 left-0" cursor="nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
+                <ResizeHandle className="top-0 right-0" cursor="nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'tr')} />
+                <ResizeHandle className="bottom-0 left-0" cursor="nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'bl')} />
+                <ResizeHandle className="bottom-0 right-0" cursor="nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
               </>
             )}
              {showPathNodes && element.data.points?.map((point, index) => (
