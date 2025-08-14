@@ -69,7 +69,7 @@ const LayerItem = ({ element }: { element: CanvasElement }) => {
                 onClick={(e) => selectElement(element.id, e.shiftKey)}
             >
                 {getIcon()}
-                <span className="truncate flex-1">{element.type}</span>
+                <span className="truncate flex-1">{element.data.text || element.type}</span>
             </button>
             <div className="flex items-center gap-1">
                  <button onClick={() => toggleLayerLock(element.id)} className="p-1 rounded hover:bg-white/10">
@@ -243,12 +243,12 @@ const ColorStylesPanel = () => {
          if (selectedElements.length > 0) {
             selectedElements.forEach(selectedElement => {
                 if (selectedElement.type === 'text') {
-                    updateElement(selectedElement.id, { data: { color } }, true);
+                    updateElement(selectedElement.id, { data: { ...selectedElement.data, color } }, true);
                 } else if (selectedElement.type === 'path') {
-                    updateElement(selectedElement.id, { data: { fillColor: color } }, true);
+                    updateElement(selectedElement.id, { data: { ...selectedElement.data, fillColor: color } }, true);
                 } else {
                     const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
-                    updateElement(selectedElement.id, { data: { background: newBackground } }, true);
+                    updateElement(selectedElement.id, { data: { ...selectedElement.data, background: newBackground } }, true);
                 }
             })
          } else {
@@ -398,7 +398,7 @@ const UploadsPanel = () => {
   };
 
 export function SidebarContent() {
-  const { addElement, elements, activeTool, setActiveTool, background } = useContext(CanvasContext);
+  const { addElement, elements, activeTool, setActiveTool } = useContext(CanvasContext);
   
   const sidebarTabs = [
     { value: 'design', icon: Palette, label: 'Design' },
