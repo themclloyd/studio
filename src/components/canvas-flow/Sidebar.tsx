@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Sidebar.tsx
 'use client';
 
-import React, { useContext, useState, useEffect, useMemo } from 'react';
+import React, { useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Save } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,6 +15,7 @@ import { Input } from '../ui/input';
 import { searchPhotosAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { useDropzone } from 'react-dropzone';
 
 
 const LayerItem = ({ element }: { element: CanvasElement }) => {
@@ -287,6 +288,74 @@ const TextStylesPanel = () => {
     )
 }
 
+const UploadsPanel = () => {
+    const { addElement } = useContext(CanvasContext);
+    const { toast } = useToast();
+    const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+  
+    const onDrop = useCallback((acceptedFiles: File[]) => {
+      acceptedFiles.forEach((file) => {
+        if (!file.type.startsWith('image/')) {
+            toast({
+                title: "Invalid file type",
+                description: "Please upload only image files.",
+                variant: 'destructive'
+            })
+            return;
+        }
+
+        const reader = new FileReader();
+  
+        reader.onabort = () => console.log('file reading was aborted');
+        reader.onerror = () => console.log('file reading has failed');
+        reader.onload = () => {
+          const dataUrl = reader.result as string;
+          setUploadedImages(prev => [...prev, dataUrl]);
+          addElement('image', { src: dataUrl });
+        };
+        reader.readAsDataURL(file);
+      });
+    }, [addElement, toast]);
+  
+    const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop });
+  
+    return (
+      <div className="p-4 mt-0 space-y-4">
+        <div
+          {...getRootProps()}
+          className={cn(
+            'flex flex-col items-center justify-center h-full border-2 border-dashed border-muted-foreground/30 rounded-lg p-8 text-center cursor-pointer',
+            isDragActive && 'border-primary bg-accent'
+          )}
+        >
+          <input {...getInputProps()} />
+          <Upload className="h-10 w-10 text-muted-foreground/50 mb-4" />
+          {isDragActive ? (
+            <p className="text-muted-foreground">Drop the files here ...</p>
+          ) : (
+            <>
+                <p className="text-muted-foreground">Drag 'n' drop some files here, or click to select files</p>
+                <Button variant="secondary" className='mt-4'>Upload an Image</Button>
+            </>
+          )}
+        </div>
+        {uploadedImages.length > 0 && (
+            <>
+                <Separator />
+                <h4 className='font-medium'>Your Uploads</h4>
+                <div className="grid grid-cols-2 gap-2">
+                    {uploadedImages.map((imgSrc, index) => (
+                        <button key={index} className="w-full overflow-hidden rounded-md border border-transparent hover:border-primary group" onClick={() => addElement('image', { src: imgSrc })}>
+                            <Image src={imgSrc} alt={`Uploaded image ${index + 1}`} width={150} height={100} className="object-cover w-full h-full transition-transform group-hover:scale-105" />
+                        </button>
+                    ))}
+                </div>
+            </>
+        )}
+      </div>
+    );
+  };
+
 export function SidebarContent() {
   const { addElement, elements, activeTool, setActiveTool } = useContext(CanvasContext);
   
@@ -383,12 +452,8 @@ export function SidebarContent() {
         <TabsContent value="photos" className="p-0 mt-0">
           <PhotosPanel />
         </TabsContent>
-        <TabsContent value="uploads" className="p-4 mt-0">
-            <div className="flex flex-col items-center justify-center h-full border-2 border-dashed border-muted-foreground/30 rounded-lg p-8 text-center mt-4">
-              <Upload className="h-10 w-10 text-muted-foreground/50 mb-4" />
-              <h4 className='font-semibold'>Coming Soon!</h4>
-              <p className="text-xs text-muted-foreground mt-2">Local file uploads are under development.</p>
-            </div>
+        <TabsContent value="uploads" className="p-0 mt-0">
+            <UploadsPanel />
         </TabsContent>
       </ScrollArea>
     </Tabs>
