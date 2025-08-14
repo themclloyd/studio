@@ -155,18 +155,25 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
     setIsMounted(true);
+    // Initial history state
+    recordHistory(elements, selectedElementId, background);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
   const recordHistory = (newElements: CanvasElement[], newSelectedId: string | null, newBackground: BackgroundStyle) => {
     if (isUpdatingFromHistory.current) return;
-    const currentSnapshot = { elements, selectedElementId, background };
+    
     const newSnapshot = { elements: newElements, selectedElementId: newSelectedId, background: newBackground };
 
-    // Avoid recording if nothing changed
-    if (JSON.stringify(currentSnapshot) === JSON.stringify(newSnapshot)) return;
-
+    // Prune future history if we are not at the end of the stack
     const newHistory = history.slice(0, historyIndex + 1);
+    
+    // Avoid recording if nothing changed from the last state
+    if (newHistory.length > 0 && JSON.stringify(newHistory[newHistory.length - 1]) === JSON.stringify(newSnapshot)) {
+        return;
+    }
+
     newHistory.push(newSnapshot);
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
@@ -181,6 +188,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setSelectedElementId(prevState.selectedElementId);
       setBackgroundState(prevState.background);
       setHistoryIndex(newIndex);
+      // Use a timeout or requestAnimationFrame to ensure state updates propagate before allowing new history
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
   };
@@ -221,9 +229,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
           } 
         },
         color: '#ffffff',
-        fillColor: '#ffffff', // Default fill for paths/icons
-        strokeColor: 'transparent', // Default stroke for paths/icons
-        strokeWidth: 0,
+        fillColor: 'transparent',
+        strokeColor: 'transparent',
+        strokeWidth: 2,
         fontSize: 24,
         fontFamily: 'Inter',
         fontWeight: 'normal',
@@ -241,7 +249,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
     if (type === 'text') {
       newElement.height = 40;
-      newElement.data.background.value = 'transparent'; // Text background should be transparent
+      newElement.data.background.value = 'transparent';
     } else if (type === 'triangle' || type === 'circle') {
       newElement.width = 150;
       newElement.height = 150;
@@ -272,10 +280,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       return newElements;
     });
     setSelectedElementId(newElement.id);
-  }, [canvasSize, background, history, historyIndex]);
+  }, [canvasSize.width, canvasSize.height, background]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
+      let finalElements: CanvasElement[] = [];
       const updatedElements = prev.map((el) => {
         if (el.id === id) {
           const updatedEl = { ...el, ...updates };
@@ -286,13 +295,14 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         }
         return el;
       });
+      finalElements = updatedElements;
       
       if (record) {
-        recordHistory(updatedElements, id, background);
+        recordHistory(finalElements, id, background);
       }
-      return updatedElements;
+      return finalElements;
     });
-  }, [background, history, historyIndex]);
+  }, [background, historyIndex]);
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
@@ -317,16 +327,16 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
       const newElements = [...prev];
       const [element] = newElements.splice(index, 1);
+      let newIndex = index;
 
-      if (direction === 'forward' && index < newElements.length) {
-        newElements.splice(index + 1, 0, element);
-      } else if (direction === 'backward' && index > 0) {
-        newElements.splice(index - 1, 0, element);
-      } else if (direction === 'forward') {
-        newElements.push(element);
+      if (direction === 'forward') {
+        newIndex = Math.min(newElements.length, index + 1);
       } else if (direction === 'backward') {
-        newElements.unshift(element);
+        newIndex = Math.max(0, index - 1);
       }
+      
+      newElements.splice(newIndex, 0, element);
+      
       recordHistory(newElements, id, background);
       return newElements;
     });
@@ -344,10 +354,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     if ((e.target as HTMLElement).closest('aside')) return;
     if (activeTool === 'select') {
       setSelectedElementId(null);
+      // Don't record history on deselect
       return;
     }
     
-    if(activeTool === 'pen') {
+    if(activeTool === 'pen' && e.target === e.currentTarget) { // Only draw on canvas background
         setIsDrawing(true);
         const canvasRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
         const startX = e.clientX - canvasRect.left;
@@ -365,6 +376,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
               background: { type: 'solid', value: 'transparent' },
               color: '#ffffff',
               fillColor: 'transparent',
+              strokeColor: '#ffffff',
               strokeWidth: 4,
               points: [{x: 0, y: 0}]
             }
@@ -379,10 +391,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             const currentY = moveEvent.clientY - canvasRect.top;
             
             const newPoints = [...(drawingElementRef.current.data.points || []), { x: currentX - startX, y: currentY - startY }];
-            drawingElementRef.current.data.points = newPoints;
             const { minX, minY, width, height } = getBoundingBox(newPoints);
             
-            updateElement(drawingElementRef.current.id, {
+            const updatedElement: CanvasElement = {
+                ...drawingElementRef.current,
                 x: startX + minX,
                 y: startY + minY,
                 width,
@@ -391,18 +403,23 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
                     ...drawingElementRef.current.data,
                     points: newPoints.map(p => ({ x: p.x - minX, y: p.y - minY }))
                 }
-            }, false); // don't record history while drawing
+            };
+            drawingElementRef.current = updatedElement;
+            
+            setElements(prev => prev.map(el => el.id === updatedElement.id ? updatedElement : el));
         };
     
         const handleMouseUp = () => {
             setIsDrawing(false);
             if (drawingElementRef.current) {
-              const finalElements = elements.map(el => el.id === drawingElementRef.current!.id ? drawingElementRef.current! : el);
-              if (drawingElementRef.current.data.points && drawingElementRef.current.data.points.length < 2) {
-                deleteElement(drawingElementRef.current.id);
-              } else {
-                recordHistory(finalElements, drawingElementRef.current.id, background);
-              }
+                const finalElement = drawingElementRef.current;
+                const finalElements = elements.map(el => el.id === finalElement.id ? finalElement : el);
+                if (finalElement.data.points && finalElement.data.points.length < 2) {
+                    // Path is too small, remove it without recording history
+                    setElements(prev => prev.filter(el => el.id !== finalElement.id));
+                } else {
+                    recordHistory(finalElements, finalElement.id, background);
+                }
             }
             drawingElementRef.current = null;
             setActiveTool('select');
@@ -444,7 +461,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   };
   
   if (!isMounted) {
-    return null;
+    return <div style={{width: `${canvasSize.width}px`, height: `${canvasSize.height}px`}} className="relative bg-muted/40" />;
   }
 
   return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;

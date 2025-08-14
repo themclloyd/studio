@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Header.tsx
 'use client';
 
-import { PenTool, Undo, Redo, Download, Share2, PanelLeft, Sparkles } from 'lucide-react';
+import { PenTool, Undo, Redo, Download, Share2, PanelLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { ColorPaletteSuggester } from './ColorPaletteSuggester';
