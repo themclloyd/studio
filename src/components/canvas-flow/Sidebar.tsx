@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext } from 'react';
-import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers } from 'lucide-react';
+import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -29,6 +29,7 @@ const LayerItem = ({ element }: { element: any }) => {
             case 'triangle': return <Triangle className="h-4 w-4" />;
             case 'text': return <TypeIcon className="h-4 w-4" />;
             case 'image': return <ImageIcon className="h-4 w-4" />;
+            case 'path': return <Spline className="h-4 w-4" />;
             default: return <Shapes className="h-4 w-4" />;
         }
     }

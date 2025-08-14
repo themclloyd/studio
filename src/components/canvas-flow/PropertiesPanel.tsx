@@ -14,7 +14,7 @@ export function PropertiesPanel() {
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['color', 'fontSize', 'text', 'borderRadius'].includes(prop)) {
+      if (['color', 'fontSize', 'text', 'borderRadius', 'strokeWidth'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
@@ -25,7 +25,8 @@ export function PropertiesPanel() {
   const renderElementProperties = () => {
     if (!selectedElement) return null;
 
-    const hasAppearance = ['rect', 'circle', 'triangle', 'line', 'text'].includes(selectedElement.type);
+    const hasAppearance = ['rect', 'circle', 'triangle', 'line', 'text', 'path'].includes(selectedElement.type);
+    const hasTransform = selectedElement.type !== 'path';
 
     return (
       <div className="space-y-6">
@@ -34,31 +35,34 @@ export function PropertiesPanel() {
           <p className="text-xs text-muted-foreground">ID: {selectedElement.id}</p>
         </div>
         <Separator />
-        <div className="space-y-4">
-          <h4 className="font-medium">Transform</h4>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="x-pos">X</Label>
-              <Input id="x-pos" type="number" value={Math.round(selectedElement.x)} onChange={(e) => handleUpdate('x', parseInt(e.target.value))} />
+
+        {hasTransform && (
+          <div className="space-y-4">
+            <h4 className="font-medium">Transform</h4>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="x-pos">X</Label>
+                <Input id="x-pos" type="number" value={Math.round(selectedElement.x)} onChange={(e) => handleUpdate('x', parseInt(e.target.value))} />
+              </div>
+              <div>
+                <Label htmlFor="y-pos">Y</Label>
+                <Input id="y-pos" type="number" value={Math.round(selectedElement.y)} onChange={(e) => handleUpdate('y', parseInt(e.target.value))} />
+              </div>
+              <div>
+                <Label htmlFor="width">Width</Label>
+                <Input id="width" type="number" value={Math.round(selectedElement.width)} onChange={(e) => handleUpdate('width', parseInt(e.target.value))} />
+              </div>
+              <div>
+                <Label htmlFor="height">Height</Label>
+                <Input id="height" type="number" value={Math.round(selectedElement.height)} onChange={(e) => handleUpdate('height', parseInt(e.target.value))} />
+              </div>
             </div>
             <div>
-              <Label htmlFor="y-pos">Y</Label>
-              <Input id="y-pos" type="number" value={Math.round(selectedElement.y)} onChange={(e) => handleUpdate('y', parseInt(e.target.value))} />
-            </div>
-            <div>
-              <Label htmlFor="width">Width</Label>
-              <Input id="width" type="number" value={Math.round(selectedElement.width)} onChange={(e) => handleUpdate('width', parseInt(e.target.value))} />
-            </div>
-            <div>
-              <Label htmlFor="height">Height</Label>
-              <Input id="height" type="number" value={Math.round(selectedElement.height)} onChange={(e) => handleUpdate('height', parseInt(e.target.value))} />
+              <Label htmlFor="rotation">Rotation ({Math.round(selectedElement.rotation)}°)</Label>
+              <Slider id="rotation" min={0} max={360} step={1} value={[selectedElement.rotation]} onValueChange={([val]) => handleUpdate('rotation', val)} />
             </div>
           </div>
-          <div>
-            <Label htmlFor="rotation">Rotation ({Math.round(selectedElement.rotation)}°)</Label>
-            <Slider id="rotation" min={0} max={360} step={1} value={[selectedElement.rotation]} onValueChange={([val]) => handleUpdate('rotation', val)} />
-          </div>
-        </div>
+        )}
 
         {hasAppearance && (
             <>
@@ -66,7 +70,7 @@ export function PropertiesPanel() {
                 <div className="space-y-4">
                     <h4 className="font-medium">Appearance</h4>
                     <div>
-                        <Label htmlFor="color">Color</Label>
+                        <Label htmlFor="color">{selectedElement.type === 'path' ? 'Stroke Color' : 'Color'}</Label>
                         <div className="flex items-center gap-2">
                           <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
                           <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
@@ -94,6 +98,13 @@ export function PropertiesPanel() {
               <Label htmlFor="font-size">Font Size</Label>
               <Input id="font-size" type="number" value={selectedElement.data.fontSize} onChange={(e) => handleUpdate('fontSize', parseInt(e.target.value))} />
             </div>
+          </div>
+        )}
+
+        {selectedElement.type === 'path' && (
+          <div className="space-y-4">
+             <Label htmlFor="stroke-width">Stroke Width ({Math.round(selectedElement.data.strokeWidth || 2)})</Label>
+            <Slider id="stroke-width" min={1} max={50} step={1} value={[selectedElement.data.strokeWidth || 2]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
           </div>
         )}
       </div>

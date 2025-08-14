@@ -25,6 +25,24 @@ const RotationHandle = ({ onMouseDown }: { onMouseDown: React.MouseEventHandler 
   </>
 );
 
+// Helper function to create a smooth SVG path from points
+function pointsToSvgPath(points: { x: number; y: number }[]): string {
+    if (points.length < 2) {
+      return '';
+    }
+  
+    let path = `M ${points[0].x} ${points[0].y}`;
+  
+    for (let i = 0; i < points.length - 1; i++) {
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const midPoint = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      path += ` Q ${p1.x},${p1.y} ${midPoint.x},${midPoint.y}`;
+    }
+    path += ` L ${points[points.length - 1].x} ${points[points.length - 1].y}`;
+    return path;
+}
+
 const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const { selectedElementId, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing } = useContext(CanvasContext);
   const isSelected = selectedElementId === element.id;
@@ -136,7 +154,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
   const wrapperStyle: React.CSSProperties = {
     ...commonStyle,
-    transformOrigin: element.type === 'line' ? 'left center' : 'center center',
+    transformOrigin: element.type === 'line' || element.type === 'path' ? 'top left' : 'center center',
     outline: isSelected ? '1px solid hsl(var(--ring))' : 'none',
     outlineOffset: '2px',
     cursor: 'grab'
@@ -175,6 +193,23 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         return (
           <div style={{ ...contentStyle, backgroundColor: element.data.color }} />
         )
+      case 'path':
+        if (!element.data.points) return null;
+        return (
+          <svg
+            viewBox={`0 0 ${element.width} ${element.height}`}
+            style={{ ...contentStyle, overflow: 'visible' }}
+          >
+            <path
+              d={pointsToSvgPath(element.data.points)}
+              fill="none"
+              stroke={element.data.color}
+              strokeWidth={element.data.strokeWidth || 2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        );
       default:
         return null;
     }
@@ -185,13 +220,21 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       <ContextMenuTrigger asChild>
         <div ref={itemRef} style={wrapperStyle} onMouseDown={handleSelectAndDragStart}>
             {renderElement()}
-            {isSelected && (
+            {isSelected && element.type !== 'path' && (
               <>
                 <RotationHandle onMouseDown={handleRotateStart}/>
                 <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
                 <ResizeHandle className="top-0 right-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'tr')} />
                 <ResizeHandle className="bottom-0 left-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'bl')} />
                 <ResizeHandle className="bottom-0 right-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
+              </>
+            )}
+             {isSelected && element.type === 'path' && (
+              <>
+                <ResizeHandle className="top-0 left-0 cursor-move" onMouseDown={(e) => {}} />
+                <ResizeHandle className="top-0 right-0 cursor-move" onMouseDown={(e) => {}} />
+                <ResizeHandle className="bottom-0 left-0 cursor-move" onMouseDown={(e) => {}} />
+                <ResizeHandle className="bottom-0 right-0 cursor-move" onMouseDown={(e) => {}} />
               </>
             )}
         </div>

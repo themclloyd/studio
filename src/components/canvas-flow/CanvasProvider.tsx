@@ -3,7 +3,7 @@
 
 import React, { createContext, useState, useCallback, ReactNode, useRef } from 'react';
 
-export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle' | 'line';
+export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle' | 'line' | 'path';
 export type ActiveTool = 'select' | 'pen';
 
 export interface CanvasElement {
@@ -20,6 +20,8 @@ export interface CanvasElement {
     color?: string;
     src?: string;
     borderRadius?: number;
+    points?: { x: number; y: number }[];
+    strokeWidth?: number;
   };
 }
 
@@ -44,6 +46,25 @@ interface CanvasContextType {
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
+
+function getBoundingBox(points: {x:number, y:number}[]) {
+    if (points.length === 0) {
+      return { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 };
+    }
+    let minX = points[0].x;
+    let minY = points[0].y;
+    let maxX = points[0].x;
+    let maxY = points[0].y;
+
+    for (const point of points) {
+        minX = Math.min(minX, point.x);
+        minY = Math.min(minY, point.y);
+        maxX = Math.max(maxX, point.x);
+        maxY = Math.max(maxY, point.y);
+    }
+
+    return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+}
 
 export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [elements, setElements] = useState<CanvasElement[]>([]);
@@ -154,13 +175,17 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
         const newElement: CanvasElement = {
             id: crypto.randomUUID(),
-            type: 'line',
+            type: 'path',
             x: startX,
             y: startY,
             width: 0,
-            height: 2,
+            height: 0,
             rotation: 0,
-            data: { color: '#333333' }
+            data: { 
+              color: '#333333',
+              strokeWidth: 4,
+              points: [{x: 0, y: 0}]
+            }
         };
         drawingElementRef.current = newElement;
         setElements(prev => [...prev, newElement]);
@@ -169,15 +194,28 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             if (!drawingElementRef.current) return;
             const currentX = moveEvent.clientX - canvasRect.left;
             const currentY = moveEvent.clientY - canvasRect.top;
-            const dx = currentX - startX;
-            const dy = currentY - startY;
-            const width = Math.sqrt(dx * dx + dy * dy);
-            const rotation = Math.atan2(dy, dx) * (180 / Math.PI);
-            updateElement(drawingElementRef.current.id, { width, rotation });
+            
+            const newPoints = [...(drawingElementRef.current.data.points || []), { x: currentX - startX, y: currentY - startY }];
+            drawingElementRef.current.data.points = newPoints;
+            const { minX, minY, width, height } = getBoundingBox(newPoints);
+            
+            updateElement(drawingElementRef.current.id, {
+                x: startX + minX,
+                y: startY + minY,
+                width,
+                height,
+                data: {
+                    ...drawingElementRef.current.data,
+                    points: newPoints.map(p => ({ x: p.x - minX, y: p.y - minY }))
+                }
+            });
         };
     
         const handleMouseUp = () => {
             setIsDrawing(false);
+            if (drawingElementRef.current && drawingElementRef.current.data.points && drawingElementRef.current.data.points.length < 2) {
+              deleteElement(drawingElementRef.current.id)
+            }
             drawingElementRef.current = null;
             setActiveTool('select');
             window.removeEventListener('mousemove', handleMouseMove);
