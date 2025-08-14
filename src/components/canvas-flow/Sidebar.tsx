@@ -2,12 +2,12 @@
 'use client';
 
 import React, { useContext, useState, useEffect, useMemo } from 'react';
-import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star } from 'lucide-react';
+import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Save } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { CanvasContext, CanvasElement } from './CanvasProvider';
+import { CanvasContext, CanvasElement, TextStyle } from './CanvasProvider';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Separator } from '../ui/separator';
@@ -143,6 +143,11 @@ const IconsPanel = () => {
             const pathElement = tempDiv.querySelector('path');
             if (pathElement) {
                 pathData = pathElement.getAttribute('d') || '';
+            } else { // Fallback for icons using line, circle, rect etc.
+                 const firstChild = tempDiv.querySelector('svg > :first-child');
+                 if (firstChild) {
+                    pathData = (new XMLSerializer()).serializeToString(firstChild);
+                 }
             }
         } catch (e) {
             console.error("Could not parse icon:", e);
@@ -196,11 +201,97 @@ const IconsPanel = () => {
     )
 }
 
+const ColorStylesPanel = () => {
+    const { savedColors, addSavedColor, removeSavedColor, getSelectedElement, updateElement } = useContext(CanvasContext);
+    const selectedElement = getSelectedElement();
+
+    const handleSelectColor = (color: string) => {
+         if (selectedElement) {
+            if (selectedElement.type === 'text') {
+                updateElement(selectedElement.id, { data: { color } }, true);
+            } else if (selectedElement.type === 'path') {
+                updateElement(selectedElement.id, { data: { fillColor: color } }, true);
+            } else {
+                const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
+                updateElement(selectedElement.id, { data: { background: newBackground } }, true);
+            }
+         }
+    }
+    
+    return (
+        <div className="space-y-2 p-4">
+            <div className="flex justify-between items-center">
+                <h4 className="font-medium">Color Styles</h4>
+                 <Button onClick={() => addSavedColor(selectedElement?.data.background.value || '#ffffff')} size="sm" disabled={!selectedElement || selectedElement.type === 'text'}>
+                    <Plus className="h-4 w-4 mr-2" /> Add Current
+                </Button>
+            </div>
+             <p className="text-xs text-muted-foreground">Select an element to add its color.</p>
+            {savedColors.length > 0 ? (
+                <div className="grid grid-cols-5 gap-2 pt-2">
+                    {savedColors.map((color, index) => (
+                        <div key={index} className="relative group">
+                             <button
+                                onClick={() => handleSelectColor(color)}
+                                className="h-10 w-full rounded border"
+                                style={{ backgroundColor: color }}
+                             />
+                             <button onClick={() => removeSavedColor(index)} className="absolute top-0 right-0 -m-1 bg-red-500 rounded-full h-4 w-4 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                <X className="h-3 w-3 text-white" />
+                             </button>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <p className="text-xs text-muted-foreground text-center py-2">No saved colors yet.</p>
+            )}
+        </div>
+    )
+}
+
+
+const TextStylesPanel = () => {
+    const { savedTextStyles, addTextStyle, removeTextStyle, applyTextStyle, getSelectedElement } = useContext(CanvasContext);
+    const selectedElement = getSelectedElement();
+    
+    return (
+        <div className="space-y-2 p-4">
+            <div className="flex justify-between items-center">
+                <h4 className="font-medium">Text Styles</h4>
+                 <Button onClick={addTextStyle} size="sm" disabled={!selectedElement || selectedElement.type !== 'text'}>
+                    <Plus className="h-4 w-4 mr-2" /> Add Style
+                </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Select a text element to save its style.</p>
+            {savedTextStyles.length > 0 ? (
+                <div className="space-y-2 pt-2">
+                    {savedTextStyles.map((style, index) => (
+                        <div key={index} className="relative group flex items-center justify-between p-2 rounded-md hover:bg-accent">
+                             <button
+                                onClick={() => applyTextStyle(style)}
+                                className="text-left flex-1"
+                             >
+                                <p className="font-semibold">{style.name}</p>
+                                <p className="text-xs text-muted-foreground">{style.fontFamily} {style.fontSize}px</p>
+                             </button>
+                             <button onClick={() => removeTextStyle(index)} className="p-1 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100">
+                                <Trash2 className="h-4 w-4" />
+                             </button>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <p className="text-xs text-muted-foreground text-center py-2">No saved text styles yet.</p>
+            )}
+        </div>
+    )
+}
 
 export function SidebarContent() {
   const { addElement, elements, activeTool, setActiveTool } = useContext(CanvasContext);
   
   const sidebarTabs = [
+    { value: 'design', icon: Palette, label: 'Design' },
     { value: 'elements', icon: Shapes, label: 'Elements' },
     { value: 'icons', icon: Star, label: 'Icons' },
     { value: 'layers', icon: Layers, label: 'Layers' },
@@ -210,10 +301,10 @@ export function SidebarContent() {
   ];
   
   return (
-    <Tabs defaultValue="elements" className="flex flex-col h-full w-full">
+    <Tabs defaultValue="design" className="flex flex-col h-full w-full">
       <div className="p-2 border-b">
         <TooltipProvider>
-          <TabsList className="grid w-full grid-cols-6 h-auto bg-transparent p-0 gap-1">
+          <TabsList className="grid w-full grid-cols-7 h-auto bg-transparent p-0 gap-1">
             {sidebarTabs.map(tab => (
               <Tooltip key={tab.value}>
                 <TooltipTrigger asChild>
@@ -230,6 +321,20 @@ export function SidebarContent() {
         </TooltipProvider>
       </div>
       <ScrollArea className="flex-1">
+        <TabsContent value="design" className="p-0 mt-0">
+            <Tabs defaultValue="colors" className="w-full">
+                <TabsList className="w-full rounded-none">
+                    <TabsTrigger value="colors" className="flex-1 rounded-none">Colors</TabsTrigger>
+                    <TabsTrigger value="text" className="flex-1 rounded-none">Text</TabsTrigger>
+                </TabsList>
+                <TabsContent value="colors">
+                    <ColorStylesPanel />
+                </TabsContent>
+                <TabsContent value="text">
+                    <TextStylesPanel />
+                </TabsContent>
+            </Tabs>
+        </TabsContent>
         <TabsContent value="elements" className="p-4 mt-0">
           <div className="space-y-4">
             <div>

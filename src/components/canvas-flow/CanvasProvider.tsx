@@ -90,6 +90,8 @@ interface HistoryState {
   elements: CanvasElement[];
   selectedElementId: string | null;
   background: BackgroundStyle;
+  savedColors: string[];
+  savedTextStyles: TextStyle[];
 }
 
 interface CanvasContextType {
@@ -114,6 +116,13 @@ interface CanvasContextType {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  savedColors: string[];
+  addSavedColor: (color: string) => void;
+  removeSavedColor: (index: number) => void;
+  savedTextStyles: TextStyle[];
+  addTextStyle: () => void;
+  removeTextStyle: (index: number) => void;
+  applyTextStyle: (style: TextStyle) => void;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -162,21 +171,34 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [history, setHistory] = useState<HistoryState[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const isUpdatingFromHistory = useRef(false);
+
+  const [savedColors, setSavedColors] = useState<string[]>(['#9F5BBA', '#46B5D1', '#FBBF24', '#ffffff', '#111827']);
+  const [savedTextStyles, setSavedTextStyles] = useState<TextStyle[]>([
+      { name: 'Heading', fontFamily: 'Inter', fontSize: 48, fontWeight: 'bold', fontStyle: 'normal', letterSpacing: -1, lineHeight: 1.1 },
+      { name: 'Subheading', fontFamily: 'Inter', fontSize: 32, fontWeight: 'normal', fontStyle: 'normal', letterSpacing: 0, lineHeight: 1.2 },
+      { name: 'Body', fontFamily: 'Inter', fontSize: 16, fontWeight: 'normal', fontStyle: 'normal', letterSpacing: 0, lineHeight: 1.5 },
+  ]);
   
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
     setIsMounted(true);
     // Initial history state
-    setHistory([{ elements, selectedElementId, background }]);
+    setHistory([{ elements, selectedElementId, background, savedColors, savedTextStyles }]);
     setHistoryIndex(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-
-  const recordHistory = useCallback((newElements: CanvasElement[], newSelectedId: string | null, newBackground: BackgroundStyle) => {
+  const recordHistory = useCallback((newState: Partial<HistoryState>) => {
     if (isUpdatingFromHistory.current) return;
     
-    const newSnapshot = { elements: newElements, selectedElementId: newSelectedId, background: newBackground };
+    const currentState = history[historyIndex];
+    const newSnapshot: HistoryState = {
+      elements: newState.elements ?? currentState.elements,
+      selectedElementId: newState.selectedElementId !== undefined ? newState.selectedElementId : currentState.selectedElementId,
+      background: newState.background ?? currentState.background,
+      savedColors: newState.savedColors ?? currentState.savedColors,
+      savedTextStyles: newState.savedTextStyles ?? currentState.savedTextStyles,
+    };
 
     // Prune future history if we are not at the end of the stack
     const newHistory = history.slice(0, historyIndex + 1);
@@ -199,6 +221,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setElements(prevState.elements);
       setSelectedElementId(prevState.selectedElementId);
       setBackgroundState(prevState.background);
+      setSavedColors(prevState.savedColors);
+      setSavedTextStyles(prevState.savedTextStyles);
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
@@ -212,6 +236,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setElements(nextState.elements);
       setSelectedElementId(nextState.selectedElementId);
       setBackgroundState(nextState.background);
+      setSavedColors(nextState.savedColors);
+      setSavedTextStyles(nextState.savedTextStyles);
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
@@ -287,11 +313,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
     setElements((prev) => {
       const newElements = [...prev, newElement];
-      recordHistory(newElements, newElement.id, background);
+      recordHistory({ elements: newElements, selectedElementId: newElement.id });
       return newElements;
     });
     setSelectedElementId(newElement.id);
-  }, [canvasSize.width, canvasSize.height, background, recordHistory]);
+  }, [canvasSize.width, canvasSize.height, recordHistory]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
@@ -309,16 +335,16 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       finalElements = updatedElements;
       
       if (record) {
-        recordHistory(finalElements, id, background);
+        recordHistory({ elements: finalElements, selectedElementId: id });
       }
       return finalElements;
     });
-  }, [background, recordHistory]);
+  }, [recordHistory]);
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
       const newElements = prev.filter((el) => el.id !== id);
-      recordHistory(newElements, null, background);
+      recordHistory({ elements: newElements, selectedElementId: null });
       return newElements;
     });
     if(selectedElementId === id) {
@@ -328,7 +354,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   const setBackground = (bg: BackgroundStyle) => {
     setBackgroundState(bg);
-    recordHistory(elements, selectedElementId, bg);
+    recordHistory({ background: bg });
   };
 
   const reorderElement = (id: string, direction: 'forward' | 'backward') => {
@@ -348,7 +374,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       
       newElements.splice(newIndex, 0, element);
       
-      recordHistory(newElements, id, background);
+      recordHistory({ elements: newElements, selectedElementId: id });
       return newElements;
     });
   }
@@ -365,7 +391,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     if ((e.target as HTMLElement).closest('aside')) return;
     if (activeTool === 'select') {
       if (selectedElementId) {
-        recordHistory(elements, null, background);
+        recordHistory({ selectedElementId: null });
       }
       setSelectedElementId(null);
       return;
@@ -426,13 +452,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             setIsDrawing(false);
             if (drawingElementRef.current) {
                 const finalElement = drawingElementRef.current;
-                
+                setElements(prev => prev.map(el => el.id === finalElement.id ? finalElement : el));
+
                 if (finalElement.data.points && finalElement.data.points.length < 2) {
-                    // Path is too small, remove it without recording history
                     setElements(prev => prev.filter(el => el.id !== finalElement.id));
                 } else {
-                    const finalElements = elements.map(el => el.id === finalElement.id ? finalElement : el);
-                    recordHistory(finalElements, finalElement.id, background);
+                    recordHistory({ elements: elements.map(el => el.id === finalElement.id ? finalElement : el), selectedElementId: finalElement.id });
                     setSelectedElementId(finalElement.id);
                 }
             }
@@ -450,6 +475,72 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const getSelectedElement = useCallback(() => {
     return elements.find(el => el.id === selectedElementId) || null;
   }, [elements, selectedElementId]);
+
+  // Style Management
+  const addSavedColor = (color: string) => {
+    setSavedColors(prev => {
+      if (!prev.includes(color)) {
+        const newColors = [...prev, color];
+        recordHistory({ savedColors: newColors });
+        return newColors;
+      }
+      return prev;
+    });
+  }
+
+  const removeSavedColor = (index: number) => {
+    setSavedColors(prev => {
+      const newColors = prev.filter((_, i) => i !== index);
+      recordHistory({ savedColors: newColors });
+      return newColors;
+    });
+  }
+
+  const addTextStyle = () => {
+    const selectedElement = getSelectedElement();
+    if (selectedElement && selectedElement.type === 'text') {
+        const { data } = selectedElement;
+        const newStyle: TextStyle = {
+            name: data.text?.substring(0, 20) || 'New Style',
+            fontFamily: data.fontFamily || 'Inter',
+            fontSize: data.fontSize || 16,
+            fontWeight: data.fontWeight || 'normal',
+            fontStyle: data.fontStyle || 'normal',
+            letterSpacing: data.letterSpacing || 0,
+            lineHeight: data.lineHeight || 1.2
+        };
+        setSavedTextStyles(prev => {
+          const newStyles = [...prev, newStyle];
+          recordHistory({ savedTextStyles: newStyles });
+          return newStyles;
+        });
+    }
+  }
+  
+  const removeTextStyle = (index: number) => {
+      setSavedTextStyles(prev => {
+        const newStyles = prev.filter((_, i) => i !== index);
+        recordHistory({ savedTextStyles: newStyles });
+        return newStyles;
+      });
+  }
+  
+  const applyTextStyle = (style: TextStyle) => {
+      const selectedElement = getSelectedElement();
+      if (selectedElement && selectedElement.type === 'text') {
+          updateElement(selectedElement.id, {
+              data: {
+                  ...selectedElement.data,
+                  fontFamily: style.fontFamily,
+                  fontSize: style.fontSize,
+                  fontWeight: style.fontWeight,
+                  fontStyle: style.fontStyle,
+                  letterSpacing: style.letterSpacing,
+                  lineHeight: style.lineHeight,
+              }
+          }, true)
+      }
+  }
 
   const value = {
     elements,
@@ -472,7 +563,14 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     undo,
     redo,
     canUndo: historyIndex > 0,
-    canRedo: historyIndex < history.length - 1
+    canRedo: historyIndex < history.length - 1,
+    savedColors,
+    addSavedColor,
+    removeSavedColor,
+    savedTextStyles,
+    addTextStyle,
+    removeTextStyle,
+    applyTextStyle,
   };
   
   if (!isMounted) {
