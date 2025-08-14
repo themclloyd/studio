@@ -113,74 +113,102 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   
   const handleResizeStart = (e: React.MouseEvent, corner: 'tl' | 'tr' | 'bl' | 'br') => {
     e.stopPropagation();
-    const startX = e.clientX;
-    const startY = e.clientY;
+    
     const { x, y, width, height, rotation } = element;
     const rad = (rotation * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
 
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    
+    // Get the initial coordinates of all 4 corners
+    const corners = {
+      tl: { x: x, y: y },
+      tr: { x: x + width, y: y },
+      bl: { x: x, y: y + height },
+      br: { x: x + width, y: y + height },
+    };
+
+    // The pivot is the corner opposite to the one being dragged
+    const pivotCornerName = { tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' }[corner];
+    const pivot = corners[pivotCornerName];
+
     let finalState = { x, y, width, height };
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      let dx = (moveEvent.clientX - startX) / zoom;
-      let dy = (moveEvent.clientY - startY) / zoom;
+      const mx = moveEvent.clientX;
+      const my = moveEvent.clientY;
+      const canvasRect = (document.getElementById('canvas')?.getBoundingClientRect() ?? { left: 0, top: 0 });
+      
+      const currentMouseX = (mx - canvasRect.left) / zoom;
+      const currentMouseY = (my - canvasRect.top) / zoom;
 
-      // Rotate mouse deltas to align with element's coordinate system
-      const rotatedDx = dx * cos + dy * sin;
-      const rotatedDy = -dx * sin + dy * cos;
+      // Rotate the mouse position into the element's coordinate system
+      const rotatedMouseX = cx + (currentMouseX - cx) * cos + (currentMouseY - cy) * sin;
+      const rotatedMouseY = cy + (currentMouseY - cy) * cos - (currentMouseX - cx) * sin;
 
-      let newWidth = width;
-      let newHeight = height;
+      let newWidth, newHeight;
+      let newX, newY;
       
-      const aspectRatio = width / height;
-
-      if (corner.includes('r')) newWidth += rotatedDx;
-      if (corner.includes('l')) newWidth -= rotatedDx;
-      if (corner.includes('b')) newHeight += rotatedDy;
-      if (corner.includes('t')) newHeight -= rotatedDy;
-      
-      if (moveEvent.shiftKey) {
-          const newAspectRatio = newWidth / newHeight;
-          if (newAspectRatio > aspectRatio) {
-            newHeight = newWidth / aspectRatio;
-          } else {
-            newWidth = newHeight * aspectRatio;
-          }
-      }
-      
-      if (newWidth < 10) newWidth = 10;
-      if (newHeight < 10) newHeight = 10;
-      
-      const dw = newWidth - width;
-      const dh = newHeight - height;
-      
-      // Calculate position shift based on how width/height changed from the center
-      const shiftX = (dw / 2) * cos - (dh / 2) * sin;
-      const shiftY = (dw / 2) * sin + (dh / 2) * cos;
-
-      let newX = x + shiftX;
-      let newY = y + shiftY;
-      
-      // Adjust position to keep the opposite corner fixed
+      // Calculate new width and height based on the dragged corner
       if (corner.includes('l')) {
-        newX += ((width - newWidth)/2) * cos;
-        newY += ((width - newWidth)/2) * sin;
-      }
-      if (corner.includes('r')) {
-        newX -= ((width - newWidth)/2) * cos;
-        newY -= ((width - newWidth)/2) * sin;
-      }
-      if (corner.includes('t')) {
-        newX -= ((height - newHeight)/2) * -sin;
-        newY -= ((height - newHeight)/2) * cos;
-      }
-      if (corner.includes('b')) {
-        newX += ((height - newHeight)/2) * -sin;
-        newY += ((height - newHeight)/2) * cos;
+        newWidth = pivot.x - rotatedMouseX;
+        newX = rotatedMouseX;
+      } else {
+        newWidth = rotatedMouseX - pivot.x;
+        newX = pivot.x;
       }
 
-      finalState = { x: newX, y: newY, width: newWidth, height: newHeight };
+      if (corner.includes('t')) {
+        newHeight = pivot.y - rotatedMouseY;
+        newY = rotatedMouseY;
+      } else {
+        newHeight = rotatedMouseY - pivot.y;
+        newY = pivot.y;
+      }
+
+      // Handle aspect ratio lock
+      if (moveEvent.shiftKey) {
+        const originalAspectRatio = width / height;
+        if (newWidth / newHeight > originalAspectRatio) {
+          newHeight = newWidth / originalAspectRatio;
+           if (corner.includes('t')) {
+              newY = pivot.y - newHeight;
+            }
+        } else {
+          newWidth = newHeight * originalAspectRatio;
+           if (corner.includes('l')) {
+              newX = pivot.x - newWidth;
+            }
+        }
+      }
+      
+      // Prevent negative dimensions
+      if (newWidth < 0) {
+        newWidth = Math.abs(newWidth);
+        newX -= newWidth;
+      }
+      if (newHeight < 0) {
+        newHeight = Math.abs(newHeight);
+        newY -= newHeight;
+      }
+      
+       if (newWidth < 10) newWidth = 10;
+       if (newHeight < 10) newHeight = 10;
+
+      // Calculate the new center of the unrotated box
+      const newCenterX = newX + newWidth / 2;
+      const newCenterY = newY + newHeight / 2;
+
+      // Rotate the new center back to the world coordinate system
+      const finalCenterX = cx + (newCenterX - cx) * cos - (newCenterY - cy) * sin;
+      const finalCenterY = cy + (newCenterX - cx) * sin + (newCenterY - cy) * cos;
+      
+      const finalX = finalCenterX - newWidth / 2;
+      const finalY = finalCenterY - newHeight / 2;
+      
+      finalState = { x: finalX, y: finalY, width: newWidth, height: newHeight };
       updateElement(element.id, finalState, false);
     };
 
