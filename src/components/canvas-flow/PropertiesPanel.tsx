@@ -24,7 +24,7 @@ export function PropertiesPanel() {
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['color', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign'].includes(prop)) {
+      if (['color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
@@ -154,6 +154,13 @@ export function PropertiesPanel() {
 
         {selectedElement.type === 'path' && (
           <div className="space-y-4">
+            <div>
+              <Label htmlFor="fillColor">Fill Color</Label>
+              <div className="flex items-center gap-2">
+                <Input id="fillColor" className="p-1 h-8" type="color" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} />
+                <Input type="text" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} className="h-8" />
+              </div>
+            </div>
              <Label htmlFor="stroke-width">Stroke Width ({Math.round(selectedElement.data.strokeWidth || 2)})</Label>
             <Slider id="stroke-width" min={1} max={50} step={1} value={[selectedElement.data.strokeWidth || 2]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
           </div>

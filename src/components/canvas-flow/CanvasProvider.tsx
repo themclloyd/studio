@@ -25,6 +25,7 @@ export interface CanvasElement {
     fontStyle?: FontStyle;
     textAlign?: TextAlign;
     color?: string;
+    fillColor?: string;
     src?: string;
     borderRadius?: number;
     points?: { x: number; y: number }[];
@@ -142,6 +143,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       rotation: 0,
       data: {
         color: '#9F5BBA',
+        fillColor: 'transparent',
         fontSize: 24,
         fontFamily: 'Inter',
         fontWeight: 'normal',
@@ -261,6 +263,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             rotation: 0,
             data: { 
               color: '#333333',
+              fillColor: 'transparent',
               strokeWidth: 4,
               points: [{x: 0, y: 0}]
             }

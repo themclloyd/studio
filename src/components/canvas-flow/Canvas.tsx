@@ -208,7 +208,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
           >
             <path
               d={pointsToSvgPath(element.data.points)}
-              fill="none"
+              fill={element.data.fillColor || 'transparent'}
               stroke={element.data.color}
               strokeWidth={element.data.strokeWidth || 2}
               strokeLinecap="round"
