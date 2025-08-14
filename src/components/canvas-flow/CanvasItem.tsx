@@ -358,7 +358,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             </p>
         );
       case 'image':
-        return <div style={{ ...contentStyle, backgroundImage: `url(${element.data.src})`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }} draggable="false" />
+        return <div style={{ ...contentStyle, backgroundImage: `url(${element.data.src})`, backgroundSize: 'cover', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }} draggable="false" />
       case 'triangle':
         return (
             <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',  border: 'none' /* Handled by wrapper */ }} >
