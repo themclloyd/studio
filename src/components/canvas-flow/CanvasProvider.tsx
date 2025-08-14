@@ -219,6 +219,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     } else if (type === 'rect' && data.borderRadius && data.borderRadius > newElement.width/2-1) { // for circle
         newElement.width = 150;
         newElement.height = 150;
+    } else if (type === 'image') {
+      newElement.height = 200;
+      newElement.data.background.type = 'image';
+      newElement.data.background.value = data.src || '';
     }
 
     setElements((prev) => {
@@ -404,5 +408,3 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   return <CanvasContext.Provider value={value}><div suppressHydrationWarning>{children}</div></CanvasContext.Provider>;
 };
-
-    

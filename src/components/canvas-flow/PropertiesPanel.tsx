@@ -160,7 +160,7 @@ export function PropertiesPanel() {
   const renderElementProperties = () => {
     if (!selectedElement) return null;
 
-    const hasAppearance = ['rect', 'circle', 'triangle'].includes(selectedElement.type);
+    const hasAppearance = ['rect', 'circle', 'triangle', 'image'].includes(selectedElement.type);
     const hasTextProperties = selectedElement.type === 'text';
     const hasPathProperties = selectedElement.type === 'path';
     const hasLineProperties = selectedElement.type === 'line';

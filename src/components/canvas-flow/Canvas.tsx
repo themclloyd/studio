@@ -164,6 +164,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   };
 
   const getBackgroundStyle = (bg: any) => {
+    if (!bg) return {};
     if (bg.type === 'image') {
       return { backgroundImage: `url(${bg.value})`, backgroundSize: 'cover', backgroundPosition: 'center' };
     }
@@ -198,7 +199,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
             </p>
         );
       case 'image':
-        return <img src={element.data.src} alt="canvas element" style={{ width: '100%', height: '100%', objectFit: 'cover' }} draggable="false" />
+        return <div style={{ ...contentStyle, backgroundImage: `url(${element.data.src})`, backgroundSize: 'cover', backgroundPosition: 'center' }} draggable="false" />
       case 'triangle':
         return (
             <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)' }} />
