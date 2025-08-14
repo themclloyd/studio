@@ -183,7 +183,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     transformOrigin: 'center center',
     outline: isSelected ? '2px solid hsl(var(--ring))' : 'none',
     outlineOffset: '4px',
-    cursor: 'grab'
+    cursor: 'grab',
+    mixBlendMode: element.data.blendMode || 'normal',
   };
 
   const getBackgroundStyle = (bg: any) => {

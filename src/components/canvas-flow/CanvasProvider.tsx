@@ -11,6 +11,24 @@ export type TextAlign = 'left' | 'center' | 'right';
 export type BackgroundType = 'solid' | 'gradient' | 'image';
 export type GradientType = 'linear' | 'radial';
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
+export type BlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'hard-light'
+  | 'soft-light'
+  | 'difference'
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity';
+
 
 export interface GradientColorStop {
   color: string;
@@ -52,6 +70,7 @@ export interface CanvasElement {
     strokeStyle?: StrokeStyle;
     letterSpacing?: number;
     lineHeight?: number;
+    blendMode?: BlendMode;
   };
 }
 
@@ -214,6 +233,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         strokeStyle: 'solid',
         letterSpacing: 0,
         lineHeight: 1.2,
+        blendMode: 'normal',
         ...data,
       },
     };

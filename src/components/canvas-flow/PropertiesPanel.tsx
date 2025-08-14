@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext, useState, useEffect } from 'react';
-import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign } from './CanvasProvider';
+import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -142,7 +142,7 @@ export function PropertiesPanel() {
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight'].includes(prop)) {
+      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight', 'blendMode'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
@@ -158,6 +158,11 @@ export function PropertiesPanel() {
     handleUpdate(prop, currentVal === activeVal ? defaultVal : activeVal)
   }
   
+  const blendModes: BlendMode[] = [
+    'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 
+    'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'
+  ];
+
   const renderElementProperties = () => {
     if (!selectedElement) return null;
 
@@ -211,6 +216,21 @@ export function PropertiesPanel() {
             <AccordionItem value="appearance">
               <AccordionTrigger className='px-6'>Appearance</AccordionTrigger>
               <AccordionContent className="px-6 space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="blend-mode">Blend Mode</Label>
+                    <Select value={selectedElement.data.blendMode || 'normal'} onValueChange={(val: BlendMode) => handleUpdate('blendMode', val)}>
+                      <SelectTrigger id="blend-mode">
+                        <SelectValue placeholder="Select blend mode" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {blendModes.map(mode => (
+                          <SelectItem key={mode} value={mode} className='capitalize'>{mode}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Separator />
+
                   {selectedElement.type !== 'text' && (
                     <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
                   )}
