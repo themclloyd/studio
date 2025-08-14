@@ -35,7 +35,7 @@ export function Header() {
   };
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b bg-card px-4 sm:px-6 z-10">
+    <header className="flex h-16 shrink-0 items-center justify-between border-b bg-card px-4 sm:px-6 z-10 shadow-sm">
       <div className="flex items-center gap-2 sm:gap-4">
         <div className="flex items-center gap-2 text-primary font-bold">
           <PenTool className="h-6 w-6" />
