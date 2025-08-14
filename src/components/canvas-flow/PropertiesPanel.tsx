@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext, useState, useEffect } from 'react';
-import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode } from './CanvasProvider';
+import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode, CanvasElement, FontWeight, FontStyle } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
-import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Plus, Trash2, X } from 'lucide-react';
+import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Plus, Trash2, X, Save } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
@@ -135,22 +135,24 @@ const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate
   )
 };
 
-const ColorStylesPanel = ({ savedColors, onAddColor, onRemoveColor }: { savedColors: string[], onAddColor: (color: string) => void, onRemoveColor: (index: number) => void}) => {
-    const { background } = useContext(CanvasContext);
+const ColorStylesPanel = ({ savedColors, onAddColor, onRemoveColor, onSelectColor }: { savedColors: string[], onAddColor: (color: string) => void, onRemoveColor: (index: number) => void, onSelectColor: (color: string) => void }) => {
+    const { getSelectedElement } = useContext(CanvasContext);
+    const selectedElement = getSelectedElement();
     
     return (
         <div className="space-y-2">
             <div className="flex justify-between items-center">
                 <h4 className="font-medium">Color Styles</h4>
-                <Button onClick={() => onAddColor(background.value)} size="sm">
-                    <Plus className="h-4 w-4 mr-2" /> Add Current
+                 <Button onClick={() => onAddColor(selectedElement?.data.background.value || '#ffffff')} size="sm" disabled={!selectedElement || selectedElement.type === 'text'}>
+                    <Plus className="h-4 w-4 mr-2" /> Add 
                 </Button>
             </div>
             {savedColors.length > 0 ? (
                 <div className="grid grid-cols-5 gap-2">
                     {savedColors.map((color, index) => (
                         <div key={index} className="relative group">
-                             <div 
+                             <button
+                                onClick={() => onSelectColor(color)}
                                 className="h-10 w-full rounded border"
                                 style={{ backgroundColor: color }}
                              />
@@ -167,10 +169,7 @@ const ColorStylesPanel = ({ savedColors, onAddColor, onRemoveColor }: { savedCol
     )
 }
 
-const SavedColorSwatches = ({ onSelectColor }: { onSelectColor: (color: string) => void }) => {
-    // This is a placeholder. In a real app, this would come from context or props.
-    const [savedColors] = useState<string[]>(['#9F5BBA', '#46B5D1', '#FBBF24', '#3B82F6', '#10B981', '#EF4444']);
-
+const SavedColorSwatches = ({ savedColors, onSelectColor }: { savedColors: string[], onSelectColor: (color: string) => void }) => {
     if (savedColors.length === 0) return null;
 
     return (
@@ -192,11 +191,85 @@ const SavedColorSwatches = ({ onSelectColor }: { onSelectColor: (color: string) 
     )
 }
 
+interface TextStyle {
+    name: string;
+    fontFamily: string;
+    fontSize: number;
+    fontWeight: FontWeight;
+    fontStyle: FontStyle;
+    letterSpacing: number;
+    lineHeight: number;
+}
+
+const TextStylesPanel = ({ savedStyles, onAddStyle, onRemoveStyle, onSelectStyle }: { savedStyles: TextStyle[], onAddStyle: () => void, onRemoveStyle: (index: number) => void, onSelectStyle: (style: TextStyle) => void }) => {
+    const { getSelectedElement } = useContext(CanvasContext);
+    const selectedElement = getSelectedElement();
+    
+    return (
+        <div className="space-y-2">
+            <div className="flex justify-between items-center">
+                <h4 className="font-medium">Text Styles</h4>
+                 <Button onClick={onAddStyle} size="sm" disabled={!selectedElement || selectedElement.type !== 'text'}>
+                    <Plus className="h-4 w-4 mr-2" /> Add Style
+                </Button>
+            </div>
+            {savedStyles.length > 0 ? (
+                <div className="space-y-2">
+                    {savedStyles.map((style, index) => (
+                        <div key={index} className="relative group flex items-center justify-between p-2 rounded-md hover:bg-accent">
+                             <button
+                                onClick={() => onSelectStyle(style)}
+                                className="text-left flex-1"
+                             >
+                                <p className="font-semibold">{style.name}</p>
+                                <p className="text-xs text-muted-foreground">{style.fontFamily} {style.fontSize}px</p>
+                             </button>
+                             <button onClick={() => onRemoveStyle(index)} className="p-1 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100">
+                                <Trash2 className="h-4 w-4" />
+                             </button>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <p className="text-xs text-muted-foreground text-center py-2">No saved text styles yet.</p>
+            )}
+        </div>
+    )
+}
+
+const SavedTextSwatches = ({ savedStyles, onSelectStyle }: { savedStyles: TextStyle[], onSelectStyle: (style: TextStyle) => void }) => {
+    if (savedStyles.length === 0) return null;
+
+    return (
+        <div className="space-y-2 pt-4">
+            <Label>Text Styles</Label>
+            <div className="space-y-1">
+                {savedStyles.map(style => (
+                     <button
+                        key={style.name}
+                        type="button"
+                        onClick={() => onSelectStyle(style)}
+                        className="w-full text-left p-2 rounded-md hover:bg-accent"
+                        aria-label={`Apply style ${style.name}`}
+                      >
+                         <p style={{fontFamily: style.fontFamily, fontWeight: style.fontWeight, fontStyle: style.fontStyle}}>{style.name}</p>
+                      </button>
+                ))}
+            </div>
+        </div>
+    )
+}
+
 
 export function PropertiesPanel() {
   const { getSelectedElement, updateElement, background, setBackground, deleteElement } = useContext(CanvasContext);
   const selectedElement = getSelectedElement();
   const [savedColors, setSavedColors] = useState<string[]>(['#9F5BBA', '#46B5D1', '#FBBF24', '#ffffff', '#111827']);
+  const [savedTextStyles, setSavedTextStyles] = useState<TextStyle[]>([
+      { name: 'Heading', fontFamily: 'Inter', fontSize: 48, fontWeight: 'bold', fontStyle: 'normal', letterSpacing: -1, lineHeight: 1.1 },
+      { name: 'Subheading', fontFamily: 'Inter', fontSize: 32, fontWeight: 'normal', fontStyle: 'normal', letterSpacing: 0, lineHeight: 1.2 },
+      { name: 'Body', fontFamily: 'Inter', fontSize: 16, fontWeight: 'normal', fontStyle: 'normal', letterSpacing: 0, lineHeight: 1.5 },
+  ]);
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
@@ -242,6 +315,42 @@ export function PropertiesPanel() {
 
   const handleRemoveColor = (index: number) => {
     setSavedColors(prev => prev.filter((_, i) => i !== index));
+  }
+  
+  const handleAddTextStyle = () => {
+    if (selectedElement && selectedElement.type === 'text') {
+        const { data } = selectedElement;
+        const newStyle: TextStyle = {
+            name: data.text?.substring(0, 20) || 'New Style',
+            fontFamily: data.fontFamily || 'Inter',
+            fontSize: data.fontSize || 16,
+            fontWeight: data.fontWeight || 'normal',
+            fontStyle: data.fontStyle || 'normal',
+            letterSpacing: data.letterSpacing || 0,
+            lineHeight: data.lineHeight || 1.2
+        };
+        setSavedTextStyles(prev => [...prev, newStyle]);
+    }
+  }
+  
+  const handleRemoveTextStyle = (index: number) => {
+      setSavedTextStyles(prev => prev.filter((_, i) => i !== index));
+  }
+  
+  const handleApplyTextStyle = (style: TextStyle) => {
+      if (selectedElement && selectedElement.type === 'text') {
+          updateElement(selectedElement.id, {
+              data: {
+                  ...selectedElement.data,
+                  fontFamily: style.fontFamily,
+                  fontSize: style.fontSize,
+                  fontWeight: style.fontWeight,
+                  fontStyle: style.fontStyle,
+                  letterSpacing: style.letterSpacing,
+                  lineHeight: style.lineHeight,
+              }
+          })
+      }
   }
 
 
@@ -316,7 +425,7 @@ export function PropertiesPanel() {
                   {selectedElement.type !== 'text' && selectedElement.type !== 'path' && (
                     <>
                       <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
-                      <SavedColorSwatches onSelectColor={handleApplySavedColor} />
+                      <SavedColorSwatches savedColors={savedColors} onSelectColor={handleApplySavedColor} />
                     </>
                   )}
                    {selectedElement.type === 'rect' && (
@@ -363,13 +472,22 @@ export function PropertiesPanel() {
             <AccordionItem value="text">
                 <AccordionTrigger className='px-6'>Text</AccordionTrigger>
                 <AccordionContent className="px-6 space-y-4">
+                  <div className='flex justify-between items-center'>
+                      <Label>Save Style</Label>
+                      <Button variant="outline" size="sm" onClick={handleAddTextStyle}>
+                        <Save className="h-4 w-4 mr-2" /> Save Current Style
+                      </Button>
+                  </div>
+                  <SavedTextSwatches savedStyles={savedTextStyles} onSelectStyle={handleApplyTextStyle} />
+                  <Separator />
+
                   <div>
                       <Label htmlFor="color">Color</Label>
                       <div className="flex items-center gap-2">
                         <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
                         <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
                       </div>
-                      <SavedColorSwatches onSelectColor={handleApplySavedColor} />
+                      <SavedColorSwatches savedColors={savedColors} onSelectColor={handleApplySavedColor} />
                   </div>
                   <div>
                     <Label htmlFor="text-content">Content</Label>
@@ -431,7 +549,7 @@ export function PropertiesPanel() {
                           <Input id="fillColor" className="p-1 h-8" type="color" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} />
                           <Input type="text" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} className="h-8" />
                         </div>
-                        <SavedColorSwatches onSelectColor={handleApplySavedColor} />
+                        <SavedColorSwatches savedColors={savedColors} onSelectColor={handleApplySavedColor} />
                     </div>
                     <Separator />
                     <h4 className="font-medium">Stroke</h4>
@@ -483,7 +601,9 @@ export function PropertiesPanel() {
                 </div>
             </div>
              <Separator />
-            <ColorStylesPanel savedColors={savedColors} onAddColor={handleAddColor} onRemoveColor={handleRemoveColor} />
+            <ColorStylesPanel savedColors={savedColors} onAddColor={handleAddColor} onRemoveColor={handleRemoveColor} onSelectColor={handleApplySavedColor} />
+             <Separator />
+            <TextStylesPanel savedStyles={savedTextStyles} onAddStyle={handleAddTextStyle} onRemoveStyle={handleRemoveTextStyle} onSelectStyle={handleApplyTextStyle} />
         </div>
       )}
     </aside>
