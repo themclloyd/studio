@@ -4,6 +4,7 @@
 import React, { useContext, useRef, useState } from 'react';
 import { CanvasContext, CanvasElement } from './CanvasProvider';
 import { cn } from '@/lib/utils';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 
 const ResizeHandle = ({ onMouseDown, className }: { onMouseDown: React.MouseEventHandler, className: string }) => (
   <div
@@ -25,7 +26,7 @@ const RotationHandle = ({ onMouseDown }: { onMouseDown: React.MouseEventHandler 
 );
 
 const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { selectedElementId, selectElement, updateElement } = useContext(CanvasContext);
+  const { selectedElementId, selectElement, updateElement, deleteElement, bringForward, sendBackward } = useContext(CanvasContext);
   const isSelected = selectedElementId === element.id;
   const itemRef = useRef<HTMLDivElement>(null);
 
@@ -131,13 +132,13 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     height: element.height,
     transform: `rotate(${element.rotation}deg)`,
     transformOrigin: 'center center',
-    cursor: 'grab',
   };
 
   const wrapperStyle: React.CSSProperties = {
     ...commonStyle,
     outline: isSelected ? '1px solid hsl(var(--ring))' : 'none',
     outlineOffset: '2px',
+    cursor: 'grab'
   };
 
   const renderElement = () => {
@@ -179,27 +180,38 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   };
 
   return (
-    <div ref={itemRef} style={wrapperStyle} onMouseDown={handleSelectAndDragStart}>
-        {renderElement()}
-        {isSelected && (
-          <>
-            <RotationHandle onMouseDown={handleRotateStart}/>
-            <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
-            <ResizeHandle className="top-0 right-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'tr')} />
-            <ResizeHandle className="bottom-0 left-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'bl')} />
-            <ResizeHandle className="bottom-0 right-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
-          </>
-        )}
-    </div>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div ref={itemRef} style={wrapperStyle} onMouseDown={handleSelectAndDragStart}>
+            {renderElement()}
+            {isSelected && (
+              <>
+                <RotationHandle onMouseDown={handleRotateStart}/>
+                <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
+                <ResizeHandle className="top-0 right-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'tr')} />
+                <ResizeHandle className="bottom-0 left-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'bl')} />
+                <ResizeHandle className="bottom-0 right-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
+              </>
+            )}
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent onFocusOutside={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
+        <ContextMenuItem onClick={() => bringForward(element.id)}>Bring Forward</ContextMenuItem>
+        <ContextMenuItem onClick={() => sendBackward(element.id)}>Send Backward</ContextMenuItem>
+        <ContextMenuItem className="text-red-500" onClick={() => deleteElement(element.id)}>Delete</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 };
 
 export function Canvas() {
-  const { elements, canvasSize, backgroundColor, deselectAll } = useContext(CanvasContext);
+  const { elements, canvasSize, backgroundColor, deselectAll, activeTool } = useContext(CanvasContext);
 
   return (
     <div
-      className="relative bg-card shadow-lg"
+      className={cn("relative bg-card shadow-lg", {
+        'cursor-crosshair': activeTool !== 'select'
+      })}
       style={{
         width: `${canvasSize.width}px`,
         height: `${canvasSize.height}px`,

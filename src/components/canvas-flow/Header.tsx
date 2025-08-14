@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Header.tsx
 'use client';
 
-import { PenTool, Undo, Redo, Download, Share2, Menu, PanelLeft, Shapes, Type as TypeIcon } from 'lucide-react';
+import { PenTool, Undo, Redo, Download, Share2, PanelLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { ColorPaletteSuggester } from './ColorPaletteSuggester';
@@ -10,7 +10,7 @@ import {
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { SidebarContent } from './Sidebar';
+import { PropertiesPanel } from './PropertiesPanel';
 
 export function Header() {
   return (
@@ -51,8 +51,7 @@ export function Header() {
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-80 p-0">
-               {/* Mobile properties panel content goes here if needed */}
-               <div className="p-4">Properties</div>
+               <PropertiesPanel />
             </SheetContent>
           </Sheet>
         </div>

@@ -4,6 +4,7 @@
 import React, { createContext, useState, useCallback, ReactNode } from 'react';
 
 export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle' | 'line';
+export type ActiveTool = 'select' | 'pen';
 
 export interface CanvasElement {
   id: string;
@@ -26,6 +27,7 @@ interface CanvasContextType {
   elements: CanvasElement[];
   addElement: (type: ElementType, data: Partial<CanvasElement['data']>) => void;
   updateElement: (id: string, updates: Partial<CanvasElement>) => void;
+  deleteElement: (id: string) => void;
   selectedElementId: string | null;
   selectElement: (id: string) => void;
   deselectAll: () => void;
@@ -33,6 +35,10 @@ interface CanvasContextType {
   canvasSize: { width: number; height: number };
   backgroundColor: string;
   setBackgroundColor: (color: string) => void;
+  activeTool: ActiveTool;
+  setActiveTool: (tool: ActiveTool) => void;
+  bringForward: (id: string) => void;
+  sendBackward: (id: string) => void;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -42,6 +48,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [canvasSize] = useState({ width: 800, height: 600 });
   const [backgroundColor, setBackgroundColor] = useState('#ffffff');
+  const [activeTool, setActiveTool] = useState<ActiveTool>('select');
 
   const addElement = useCallback((type: ElementType, data: Partial<CanvasElement['data']>) => {
     const newElement: CanvasElement = {
@@ -91,13 +98,48 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       })
     );
   }, []);
+
+  const deleteElement = (id: string) => {
+    setElements((prev) => prev.filter((el) => el.id !== id));
+    if(selectedElementId === id) {
+      setSelectedElementId(null);
+    }
+  }
+
+  const reorderElement = (id: string, direction: 'forward' | 'backward') => {
+    setElements(prev => {
+      const index = prev.findIndex(el => el.id === id);
+      if (index === -1) return prev;
+
+      const newElements = [...prev];
+      const [element] = newElements.splice(index, 1);
+
+      if (direction === 'forward' && index < newElements.length) {
+        newElements.splice(index + 1, 0, element);
+      } else if (direction === 'backward' && index > 0) {
+        newElements.splice(index - 1, 0, element);
+      } else if (direction === 'forward') {
+        newElements.push(element);
+      } else if (direction === 'backward') {
+        newElements.unshift(element);
+      }
+      
+      return newElements;
+    });
+  }
+
+  const bringForward = (id: string) => reorderElement(id, 'forward');
+  const sendBackward = (id: string) => reorderElement(id, 'backward');
   
   const selectElement = (id: string) => {
     setSelectedElementId(id);
+    setActiveTool('select');
   };
 
   const deselectAll = () => {
-    setSelectedElementId(null);
+    if (activeTool === 'select') {
+      setSelectedElementId(null);
+    }
   }
 
   const getSelectedElement = useCallback(() => {
@@ -108,6 +150,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     elements,
     addElement,
     updateElement,
+    deleteElement,
     selectedElementId,
     selectElement,
     deselectAll,
@@ -115,6 +158,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     canvasSize,
     backgroundColor,
     setBackgroundColor,
+    activeTool,
+    setActiveTool,
+    bringForward,
+    sendBackward,
   };
 
   return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;
