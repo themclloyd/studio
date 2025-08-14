@@ -1,3 +1,4 @@
+
 // @/components/canvas-flow/Canvas.tsx
 'use client';
 
@@ -38,7 +39,7 @@ const SvgDefs = ({ elements }: { elements: CanvasElement[] }) => {
                 )}
                 {mask.type === 'text' && (
                      <text
-                        x={mask.x}
+                        x={mask.x + (mask.data.textAlign === 'center' ? mask.width/2 : (mask.data.textAlign === 'right' ? mask.width : 0))}
                         y={mask.y + (mask.data.fontSize || 0)} // Approximate vertical alignment
                         fontFamily={mask.data.fontFamily}
                         fontSize={mask.data.fontSize}
