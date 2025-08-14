@@ -2,12 +2,12 @@
 'use client';
 
 import React, { useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Save, Eye, EyeOff, Lock, Unlock, Sparkles } from 'lucide-react';
+import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { CanvasContext, CanvasElement, TextStyle } from './CanvasProvider';
+import { CanvasContext, CanvasElement } from './CanvasProvider';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Separator } from '../ui/separator';
@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { useDropzone } from 'react-dropzone';
 import { ImageGenerator } from './ImageGenerator';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 
 const LayerItem = ({ element }: { element: CanvasElement }) => {
@@ -181,23 +182,26 @@ const IconsPanel = () => {
         const IconComponent = (LucideIcons as any)[iconName];
         if (!IconComponent) return;
 
-        // Use React's Children API to robustly get path data
         const iconElement = <IconComponent />;
         let pathData = '';
 
-        // This is a simplified approach. Some Lucide icons might have multiple path/line/etc elements.
-        // For this implementation, we'll try to find the 'd' attribute.
-        // A more robust solution might render to a container and query the SVG elements.
         try {
+            // Using a div to render is not ideal server-side, but this component is client-only.
+            // A more robust solution might involve a different way of extracting SVG path data if server-side rendering was needed.
             const tempDiv = document.createElement('div');
+            // We need to wrap the children in an svg tag to parse it correctly
             const svgString = renderToStaticMarkup(<svg>{iconElement.props.children}</svg>);
             tempDiv.innerHTML = svgString;
+
             const pathElement = tempDiv.querySelector('path');
             if (pathElement) {
                 pathData = pathElement.getAttribute('d') || '';
-            } else { // Fallback for icons using line, circle, rect etc.
+            } else {
+                 // Fallback for icons using line, circle, rect etc. by serializing the first child
                  const firstChild = tempDiv.querySelector('svg > :first-child');
                  if (firstChild) {
+                    // This is a bit of a hack. It serializes the element back to a string.
+                    // A proper SVG parser would be better for complex icons.
                     pathData = (new XMLSerializer()).serializeToString(firstChild);
                  }
             }
@@ -210,14 +214,9 @@ const IconsPanel = () => {
                 path: pathData, 
                 fillColor: '#ffffff', 
                 strokeWidth: 0,
-                background: {type: 'solid', value: 'transparent'}
-            });
+             });
         }
     };
-    
-    // A fallback for server-side rendering or environments without a DOM
-    const renderToStaticMarkup = require('react-dom/server').renderToStaticMarkup;
-
 
     return (
         <div className='p-4 mt-0 space-y-4'>
@@ -252,6 +251,7 @@ const IconsPanel = () => {
         </div>
     )
 }
+
 
 const ColorStylesPanel = () => {
     const { savedColors, addSavedColor, removeSavedColor, getSelectedElements, updateElement, setBackground, background } = useContext(CanvasContext);
@@ -481,10 +481,10 @@ export function SidebarContent() {
             <div>
                 <h4 className="font-medium mb-2 text-sm text-muted-foreground px-1">Shapes</h4>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('rect', { background: { type: 'solid', value: '#46B5D1'} })}><Square className="h-8 w-8" /> Rect</Button>
-                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('circle', { background: { type: 'solid', value: '#9F5BBA'} })}><Circle className="h-8 w-8" /> Circle</Button>
-                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('line', { background: { type: 'solid', value: '#ffffff'} })}><Minus className="h-8 w-8" /> Line</Button>
-                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('triangle', { background: { type: 'solid', value: '#FBBF24'} })}><Triangle className="h-8 w-8" /> Triangle</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('rect', { })}><Square className="h-8 w-8" /> Rect</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('circle', { })}><Circle className="h-8 w-8" /> Circle</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('line', { })}><Minus className="h-8 w-8" /> Line</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('triangle', { })}><Triangle className="h-8 w-8" /> Triangle</Button>
                 </div>
             </div>
           </div>

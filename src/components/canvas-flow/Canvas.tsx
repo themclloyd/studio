@@ -59,22 +59,17 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const initialMouseY = e.clientY;
     const { x: initialElementX, y: initialElementY } = element;
     
-    let lastRecordedX = initialElementX;
-    let lastRecordedY = initialElementY;
-
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = moveEvent.clientX - initialMouseX;
       const dy = moveEvent.clientY - initialMouseY;
-      lastRecordedX = initialElementX + dx;
-      lastRecordedY = initialElementY + dy;
-      updateElement(element.id, { x: lastRecordedX, y: lastRecordedY }, false);
+      updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
     };
 
     const handleMouseUp = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
       // Final update to record history
-      updateElement(element.id, { x: lastRecordedX, y: lastRecordedY }, true);
+      updateElement(element.id, { x: element.x, y: element.y }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -89,8 +84,6 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const rad = (rotation * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
-
-    let lastRecordedState = { x, y, width, height };
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
       let dx = moveEvent.clientX - startX;
@@ -131,15 +124,14 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         (corner.includes('t') ? rotatedDy * cos : 0);
 
 
-      lastRecordedState = { x: newX, y: newY, width: newWidth, height: newHeight };
-      updateElement(element.id, lastRecordedState, false);
+      updateElement(element.id, { x: newX, y: newY, width: newWidth, height: newHeight }, false);
     };
 
     const handleMouseUp = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
       // Final update to record history
-      updateElement(element.id, lastRecordedState, true);
+      updateElement(element.id, { x: element.x, y: element.y, width: element.width, height: element.height }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -156,12 +148,9 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
     const initialRotation = element.rotation;
 
-    let lastRecordedRotation = initialRotation;
-
     const handleMouseMove = (moveEvent: MouseEvent) => {
         const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
         const rotation = initialRotation + (currentAngle - startAngle);
-        lastRecordedRotation = rotation;
         updateElement(element.id, { rotation }, false);
     };
 
@@ -169,7 +158,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
         // Final update to record history
-        updateElement(element.id, { rotation: lastRecordedRotation }, true);
+        updateElement(element.id, { rotation: element.rotation }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -274,12 +263,14 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
           <svg
             viewBox={element.data.path ? "0 0 24 24" : `0 0 ${element.width} ${element.height}`}
             style={{ width: '100%', height: '100%', overflow: 'visible', position: 'absolute', left: 0, top: 0 }}
+            preserveAspectRatio="none"
           >
             <path
               d={element.data.path || pointsToSvgPath(element.data.points!)}
               fill={element.data.fillColor || 'transparent'}
               stroke={element.data.strokeColor}
-              strokeWidth={element.data.path ? (element.data.strokeWidth || 0) / 10 : element.data.strokeWidth} // scale stroke for icons
+              strokeWidth={element.data.path ? (element.data.strokeWidth || 0) : element.data.strokeWidth} // Don't scale stroke for drawn paths
+              vectorEffect="non-scaling-stroke"
             />
           </svg>
         );

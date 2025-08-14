@@ -208,23 +208,6 @@ export function PropertiesPanel() {
         }
      }
   }
-  
-  const handleApplyTextStyle = (style: TextStyle) => {
-      if (selectedElement && selectedElement.type === 'text') {
-          updateElement(selectedElement.id, {
-              data: {
-                  ...selectedElement.data,
-                  fontFamily: style.fontFamily,
-                  fontSize: style.fontSize,
-                  fontWeight: style.fontWeight,
-                  fontStyle: style.fontStyle,
-                  letterSpacing: style.letterSpacing,
-                  lineHeight: style.lineHeight,
-              }
-          }, true)
-      }
-  }
-
 
   const renderElementProperties = () => {
     if (!selectedElement) return null;
@@ -456,7 +439,6 @@ export function PropertiesPanel() {
             <div className='p-6'>
                 <h3 className="text-lg font-semibold">Multiple Items Selected</h3>
                 <p className='text-sm text-muted-foreground'>{selectedElements.length} items</p>
-                {/* Add Grouping/Ungrouping buttons here in the future */}
             </div>
           )
       ) : (

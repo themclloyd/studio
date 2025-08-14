@@ -92,8 +92,6 @@ interface HistoryState {
   elements: CanvasElement[];
   selectedElementIds: string[];
   background: BackgroundStyle;
-  savedColors: string[];
-  savedTextStyles: TextStyle[];
 }
 
 interface CanvasContextType {
@@ -188,7 +186,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     setIsMounted(true);
     // Initial history state
-    setHistory([{ elements, selectedElementIds, background, savedColors, savedTextStyles }]);
+    setHistory([{ elements, selectedElementIds, background }]);
     setHistoryIndex(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -201,18 +199,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       elements: newState.elements ?? currentState.elements,
       selectedElementIds: newState.selectedElementIds !== undefined ? newState.selectedElementIds : currentState.selectedElementIds,
       background: newState.background ?? currentState.background,
-      savedColors: newState.savedColors ?? currentState.savedColors,
-      savedTextStyles: newState.savedTextStyles ?? currentState.savedTextStyles,
     };
 
     // Prune future history if we are not at the end of the stack
     const newHistory = history.slice(0, historyIndex + 1);
     
-    // Avoid recording if nothing changed from the last state
-    if (newHistory.length > 0 && JSON.stringify(newHistory[newHistory.length - 1]) === JSON.stringify(newSnapshot)) {
-        return;
-    }
-
     newHistory.push(newSnapshot);
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
@@ -226,8 +217,6 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setElements(prevState.elements);
       setSelectedElementIds(prevState.selectedElementIds);
       setBackgroundState(prevState.background);
-      setSavedColors(prevState.savedColors);
-      setSavedTextStyles(prevState.savedTextStyles);
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
@@ -241,8 +230,6 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setElements(nextState.elements);
       setSelectedElementIds(nextState.selectedElementIds);
       setBackgroundState(nextState.background);
-      setSavedColors(nextState.savedColors);
-      setSavedTextStyles(nextState.savedTextStyles);
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
@@ -293,7 +280,6 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
     if (type === 'text') {
       newElement.height = 40;
-      newElement.data.background.value = 'transparent';
     } else if (type === 'triangle' || type === 'circle') {
       newElement.width = 150;
       newElement.height = 150;
@@ -304,14 +290,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         newElement.height = 150;
     } else if (type === 'image') {
       newElement.height = 200;
-      newElement.data.background.type = 'image';
-      newElement.data.background.value = data.src || '';
     } else if (type === 'path' && data.path) {
         newElement.width = 100;
         newElement.height = 100;
         newElement.x = canvasSize.width / 2 - 50;
         newElement.y = canvasSize.height / 2 - 50;
-        newElement.data.background.value = 'transparent';
         newElement.data.fillColor = '#ffffff';
         newElement.data.strokeColor = 'transparent';
         newElement.data.strokeWidth = 2;
@@ -342,11 +325,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       finalElements = updatedElements;
       
       if (record) {
-        recordHistory({ elements: finalElements, selectedElementIds: selectedElementIds });
+        recordHistory({ elements: finalElements });
       }
       return finalElements;
     });
-  }, [recordHistory, selectedElementIds]);
+  }, [recordHistory]);
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
@@ -379,7 +362,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       
       newElements.splice(newIndex, 0, element);
       
-      recordHistory({ elements: newElements, selectedElementIds });
+      recordHistory({ elements: newElements });
       return newElements;
     });
   }
@@ -499,7 +482,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             }
             return el;
         });
-        recordHistory({ elements: newElements, selectedElementIds });
+        recordHistory({ elements: newElements });
         return newElements;
     });
   }
@@ -518,7 +501,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         const [draggedItem] = newElements.splice(draggedIndex, 1);
         newElements.splice(targetIndex, 0, draggedItem);
         
-        recordHistory({ elements: newElements, selectedElementIds });
+        recordHistory({ elements: newElements });
         return newElements;
     });
   }
@@ -528,20 +511,14 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const addSavedColor = (color: string) => {
     setSavedColors(prev => {
       if (!prev.includes(color)) {
-        const newColors = [...prev, color];
-        recordHistory({ savedColors: newColors });
-        return newColors;
+        return [...prev, color];
       }
       return prev;
     });
   }
 
   const removeSavedColor = (index: number) => {
-    setSavedColors(prev => {
-      const newColors = prev.filter((_, i) => i !== index);
-      recordHistory({ savedColors: newColors });
-      return newColors;
-    });
+    setSavedColors(prev => prev.filter((_, i) => i !== index));
   }
 
   const addTextStyle = () => {
@@ -557,20 +534,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             letterSpacing: data.letterSpacing || 0,
             lineHeight: data.lineHeight || 1.2
         };
-        setSavedTextStyles(prev => {
-          const newStyles = [...prev, newStyle];
-          recordHistory({ savedTextStyles: newStyles });
-          return newStyles;
-        });
+        setSavedTextStyles(prev => [...prev, newStyle]);
     }
   }
   
   const removeTextStyle = (index: number) => {
-      setSavedTextStyles(prev => {
-        const newStyles = prev.filter((_, i) => i !== index);
-        recordHistory({ savedTextStyles: newStyles });
-        return newStyles;
-      });
+      setSavedTextStyles(prev => prev.filter((_, i) => i !== index));
   }
   
   const applyTextStyle = (style: TextStyle) => {
