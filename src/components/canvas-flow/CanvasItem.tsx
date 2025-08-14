@@ -70,24 +70,41 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
-    const { x: initialElementX, y: initialElementY } = element;
     
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = (moveEvent.clientX - initialMouseX) / zoom;
       const dy = (moveEvent.clientY - initialMouseY) / zoom;
-      updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
+
+      const updatedElements = getSelectedElements().map(el => ({
+        id: el.id,
+        x: el.x + dx,
+        y: el.y + dy
+      }));
+
+      // A bit of a hack to update multiple elements at once without recording history
+      // Ideally we would have a dedicated multi-update function
+      updatedElements.forEach(update => {
+        updateElement(update.id, { x: update.x, y: update.y }, false);
+      });
     };
   
     const handleMouseUp = (upEvent: MouseEvent) => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
       
-      const finalDx = upEvent.clientX - initialMouseX;
-      const finalDy = upEvent.clientY - initialMouseY;
+      const finalDx = (upEvent.clientX - initialMouseX) / zoom;
+      const finalDy = (upEvent.clientY - initialMouseY) / zoom;
       
       // Final update to record history if the element actually moved
       if (finalDx !== 0 || finalDy !== 0) {
-        updateElement(element.id, { x: initialElementX + finalDx / zoom, y: initialElementY + finalDy / zoom }, true);
+        const selectedElements = getSelectedElements();
+        selectedElements.forEach(el => {
+            // Re-fetch the original element from the provider before the drag started to get the correct initial position
+            const originalElement = elements.find(e => e.id === el.id);
+            if (originalElement) {
+                updateElement(el.id, { x: originalElement.x + finalDx, y: originalElement.y + finalDy }, true);
+            }
+        });
       }
     };
   
