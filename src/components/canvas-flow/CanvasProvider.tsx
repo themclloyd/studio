@@ -9,13 +9,19 @@ export type FontWeight = 'normal' | 'bold';
 export type FontStyle = 'normal' | 'italic';
 export type TextAlign = 'left' | 'center' | 'right';
 export type BackgroundType = 'solid' | 'gradient' | 'image';
+export type GradientType = 'linear' | 'radial';
 
+export interface GradientColorStop {
+  color: string;
+  stop: number; // 0-100
+}
 export interface BackgroundStyle {
   type: BackgroundType;
   value: string; // Hex color, gradient string, or image URL
   gradient?: {
-    angle: number;
-    colors: [string, string];
+    type: GradientType;
+    angle: number; // for linear
+    colors: GradientColorStop[];
   };
 }
 
@@ -98,7 +104,14 @@ function getBoundingBox(points: {x:number, y:number}[]) {
 const defaultBackground: BackgroundStyle = {
   type: 'solid',
   value: '#ffffff',
-  gradient: { angle: 90, colors: ['#ffffff', '#000000'] }
+  gradient: { 
+    type: 'linear',
+    angle: 90, 
+    colors: [
+      { color: '#ffffff', stop: 0 },
+      { color: '#000000', stop: 100 }
+    ] 
+  }
 };
 
 export const CanvasProvider = ({ children }: { children: ReactNode }) => {
@@ -164,7 +177,18 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       height: 100,
       rotation: 0,
       data: {
-        background: { type: 'solid', value: '#9F5BBA', gradient: { angle: 90, colors: ['#9F5BBA', '#46B5D1'] } },
+        background: { 
+          type: 'solid', 
+          value: '#9F5BBA', 
+          gradient: { 
+            type: 'linear',
+            angle: 90, 
+            colors: [
+              { color: '#9F5BBA', stop: 0 },
+              { color: '#46B5D1', stop: 100 },
+            ]
+          } 
+        },
         color: '#000000',
         fillColor: 'transparent',
         fontSize: 24,

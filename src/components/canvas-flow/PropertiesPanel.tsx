@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext, useState, useEffect } from 'react';
-import { CanvasContext, FontWeight, FontStyle, TextAlign, BackgroundStyle, BackgroundType } from './CanvasProvider';
+import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -15,17 +15,28 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
-import { Bold, Italic, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
+import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+const generateGradientCss = (gradient: BackgroundStyle['gradient']): string => {
+  if (!gradient) return '';
+  const { type, angle, colors } = gradient;
+  const colorStops = colors.map(c => `${c.color} ${c.stop}%`).join(', ');
+
+  if (type === 'radial') {
+    return `radial-gradient(circle, ${colorStops})`;
+  }
+  // linear by default
+  return `linear-gradient(${angle}deg, ${colorStops})`;
+}
 
 const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate: (newStyle: BackgroundStyle) => void }) => {
   
   const handleTypeChange = (type: BackgroundType) => {
     let value = style.value;
-    if (type === 'gradient') {
-        const { angle, colors } = style.gradient!;
-        value = `linear-gradient(${angle}deg, ${colors[0]}, ${colors[1]})`;
+    if (type === 'gradient' && style.gradient) {
+        value = generateGradientCss(style.gradient);
     }
     onUpdate({ ...style, type, value });
   };
@@ -34,19 +45,34 @@ const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate
     onUpdate({ ...style, type: 'solid', value: e.target.value });
   };
 
-  const handleGradientAngleChange = (angle: number) => {
-    const newGradient = { ...style.gradient!, angle };
-    const value = `linear-gradient(${angle}deg, ${newGradient.colors[0]}, ${newGradient.colors[1]})`;
+  // Gradient Handlers
+  const handleGradientUpdate = (updates: Partial<BackgroundStyle['gradient']>) => {
+    const newGradient = { ...style.gradient!, ...updates };
+    const value = generateGradientCss(newGradient);
     onUpdate({ ...style, type: 'gradient', value, gradient: newGradient });
   };
-  
-  const handleGradientColorChange = (index: 0 | 1, color: string) => {
-    const newColors = [...style.gradient!.colors] as [string, string];
-    newColors[index] = color;
-    const newGradient = { ...style.gradient!, colors: newColors };
-    const value = `linear-gradient(${newGradient.angle}deg, ${newColors[0]}, ${newColors[1]})`;
-    onUpdate({ ...style, type: 'gradient', value, gradient: newGradient });
+
+  const handleAddColorStop = () => {
+    const newColors = [...style.gradient!.colors];
+    const lastStop = newColors[newColors.length - 1]?.stop || 0;
+    const newStop = Math.min(100, lastStop + 20);
+    newColors.push({ color: '#ffffff', stop: newStop });
+    newColors.sort((a,b) => a.stop - b.stop);
+    handleGradientUpdate({ colors: newColors });
   };
+
+  const handleRemoveColorStop = (index: number) => {
+    const newColors = style.gradient!.colors.filter((_, i) => i !== index);
+    handleGradientUpdate({ colors: newColors });
+  };
+
+  const handleColorStopChange = (index: number, newColor: Partial<GradientColorStop>) => {
+    const newColors = [...style.gradient!.colors];
+    newColors[index] = { ...newColors[index], ...newColor };
+    newColors.sort((a,b) => a.stop - b.stop);
+    handleGradientUpdate({ colors: newColors });
+  };
+
 
   const handleImageUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onUpdate({ ...style, type: 'image', value: e.target.value });
@@ -66,14 +92,39 @@ const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate
         </div>
       </TabsContent>
       <TabsContent value="gradient" className="pt-4 space-y-4">
-        <div>
-          <Label>Angle ({style.gradient?.angle || 0}°)</Label>
-          <Slider min={0} max={360} step={1} value={[style.gradient?.angle || 0]} onValueChange={([val]) => handleGradientAngleChange(val)} />
+        <Select value={style.gradient?.type || 'linear'} onValueChange={(val: GradientType) => handleGradientUpdate({type: val})}>
+            <SelectTrigger><SelectValue/></SelectTrigger>
+            <SelectContent>
+                <SelectItem value="linear">Linear</SelectItem>
+                <SelectItem value="radial">Radial</SelectItem>
+            </SelectContent>
+        </Select>
+
+        {style.gradient?.type === 'linear' && (
+            <div>
+              <Label>Angle ({style.gradient?.angle || 0}°)</Label>
+              <Slider min={0} max={360} step={1} value={[style.gradient?.angle || 0]} onValueChange={([val]) => handleGradientUpdate({angle: val})} />
+            </div>
+        )}
+
+        <div className="space-y-3">
+          <div className='flex justify-between items-center'>
+            <Label>Color Stops</Label>
+            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={handleAddColorStop}><Plus className="h-4 w-4" /></Button>
+          </div>
+          {style.gradient?.colors.map((c, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <Input className="p-1 h-8 w-14" type="color" value={c.color} onChange={(e) => handleColorStopChange(i, { color: e.target.value })} />
+              <div className="flex-1">
+                <Slider min={0} max={100} step={1} value={[c.stop]} onValueChange={([val]) => handleColorStopChange(i, {stop: val})} />
+              </div>
+              <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => handleRemoveColorStop(i)} disabled={style.gradient!.colors.length <= 2}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
-            <Input className="p-1 h-8" type="color" value={style.gradient?.colors[0] || '#ffffff'} onChange={(e) => handleGradientColorChange(0, e.target.value)} />
-            <Input className="p-1 h-8" type="color" value={style.gradient?.colors[1] || '#000000'} onChange={(e) => handleGradientColorChange(1, e.target.value)} />
-        </div>
+
       </TabsContent>
       <TabsContent value="image" className="pt-4">
         <Label htmlFor="image-url">Image URL</Label>
