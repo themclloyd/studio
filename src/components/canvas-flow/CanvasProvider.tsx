@@ -92,6 +92,7 @@ interface HistoryState {
   elements: CanvasElement[];
   selectedElementIds: string[];
   background: BackgroundStyle;
+  canvasSize: { width: number; height: number };
 }
 
 interface CanvasContextType {
@@ -104,6 +105,7 @@ interface CanvasContextType {
   deselectAll: (e: React.MouseEvent) => void;
   getSelectedElements: () => CanvasElement[];
   canvasSize: { width: number; height: number };
+  setCanvasSize: (size: { width: number; height: number }) => void;
   background: BackgroundStyle;
   setBackground: (bg: BackgroundStyle) => void;
   activeTool: ActiveTool;
@@ -126,6 +128,10 @@ interface CanvasContextType {
   toggleLayerVisibility: (id: string) => void;
   toggleLayerLock: (id: string) => void;
   reorderLayers: (draggedId: string, targetId: string) => void;
+  zoom: number;
+  setZoom: (zoom: number) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -165,11 +171,12 @@ const defaultBackground: BackgroundStyle = {
 export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [elements, setElements] = useState<CanvasElement[]>([]);
   const [selectedElementIds, setSelectedElementIds] = useState<string[]>([]);
-  const [canvasSize] = useState({ width: 800, height: 600 });
+  const [canvasSize, setCanvasSizeState] = useState({ width: 800, height: 600 });
   const [background, setBackgroundState] = useState<BackgroundStyle>(defaultBackground);
   const [activeTool, setActiveTool] = useState<ActiveTool>('select');
   const [isDrawing, setIsDrawing] = useState(false);
   const drawingElementRef = useRef<CanvasElement | null>(null);
+  const [zoom, setZoomState] = useState(1);
 
   const [history, setHistory] = useState<HistoryState[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -186,7 +193,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     setIsMounted(true);
     // Initial history state
-    setHistory([{ elements, selectedElementIds, background }]);
+    setHistory([{ elements, selectedElementIds, background, canvasSize }]);
     setHistoryIndex(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -199,6 +206,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       elements: newState.elements ?? currentState.elements,
       selectedElementIds: newState.selectedElementIds !== undefined ? newState.selectedElementIds : currentState.selectedElementIds,
       background: newState.background ?? currentState.background,
+      canvasSize: newState.canvasSize ?? currentState.canvasSize,
     };
 
     // Prune future history if we are not at the end of the stack
@@ -217,6 +225,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setElements(prevState.elements);
       setSelectedElementIds(prevState.selectedElementIds);
       setBackgroundState(prevState.background);
+      setCanvasSizeState(prevState.canvasSize);
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
@@ -230,6 +239,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setElements(nextState.elements);
       setSelectedElementIds(nextState.selectedElementIds);
       setBackgroundState(nextState.background);
+      setCanvasSizeState(nextState.canvasSize);
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
@@ -344,6 +354,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     setBackgroundState(bg);
     recordHistory({ background: bg });
   };
+  
+  const setCanvasSize = (size: { width: number, height: number}) => {
+    setCanvasSizeState(size);
+    recordHistory({ canvasSize: size });
+  }
 
   const reorderElement = (id: string, direction: 'forward' | 'backward') => {
     setElements(prev => {
@@ -398,8 +413,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     if(activeTool === 'pen' && e.target === e.currentTarget) { // Only draw on canvas background
         setIsDrawing(true);
         const canvasRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const startX = e.clientX - canvasRect.left;
-        const startY = e.clientY - canvasRect.top;
+        const startX = (e.clientX - canvasRect.left) / zoom;
+        const startY = (e.clientY - canvasRect.top) / zoom;
 
         const newElement: CanvasElement = {
             id: crypto.randomUUID(),
@@ -424,8 +439,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
             if (!drawingElementRef.current) return;
-            const currentX = moveEvent.clientX - canvasRect.left;
-            const currentY = moveEvent.clientY - canvasRect.top;
+            const currentX = (moveEvent.clientX - canvasRect.left) / zoom;
+            const currentY = (moveEvent.clientY - canvasRect.top) / zoom;
             
             const newPoints = [...(drawingElementRef.current.data.points || []), { x: currentX - startX, y: currentY - startY }];
             const { minX, minY, width, height } = getBoundingBox(newPoints);
@@ -561,6 +576,19 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       });
   }
 
+  // Zoom controls
+  const setZoom = (newZoom: number) => {
+      setZoomState(Math.max(0.1, Math.min(newZoom, 4)));
+  }
+
+  const zoomIn = () => {
+      setZoom(zoom + 0.1);
+  }
+
+  const zoomOut = () => {
+      setZoom(zoom - 0.1);
+  }
+
   const value = {
     elements,
     addElement,
@@ -571,6 +599,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     deselectAll,
     getSelectedElements,
     canvasSize,
+    setCanvasSize,
     background,
     setBackground,
     activeTool,
@@ -593,6 +622,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     toggleLayerVisibility,
     toggleLayerLock,
     reorderLayers,
+    zoom,
+    setZoom,
+    zoomIn,
+    zoomOut,
   };
   
   if (!isMounted) {

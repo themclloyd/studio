@@ -44,7 +44,7 @@ function pointsToSvgPath(points: { x: number; y: number }[]): string {
 }
 
 const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing } = useContext(CanvasContext);
+  const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom } = useContext(CanvasContext);
   const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
 
@@ -60,8 +60,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const { x: initialElementX, y: initialElementY } = element;
     
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const dx = moveEvent.clientX - initialMouseX;
-      const dy = moveEvent.clientY - initialMouseY;
+      const dx = (moveEvent.clientX - initialMouseX) / zoom;
+      const dy = (moveEvent.clientY - initialMouseY) / zoom;
       updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
     };
 
@@ -86,8 +86,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const sin = Math.sin(rad);
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      let dx = moveEvent.clientX - startX;
-      let dy = moveEvent.clientY - startY;
+      let dx = (moveEvent.clientX - startX) / zoom;
+      let dy = (moveEvent.clientY - startY) / zoom;
 
       // Rotate mouse deltas to align with element's coordinate system
       const rotatedDx = dx * cos + dy * sin;

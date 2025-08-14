@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Header.tsx
 'use client';
 
-import { PenTool, Undo, Redo, Download, Share2, PanelLeft } from 'lucide-react';
+import { PenTool, Undo, Redo, Download, Share2, PanelLeft, Plus, Minus, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { ColorPaletteSuggester } from './ColorPaletteSuggester';
@@ -15,9 +15,21 @@ import { CanvasContext } from './CanvasProvider';
 import { useContext } from 'react';
 import html2canvas from 'html2canvas';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { Input } from '../ui/input';
+
+const ZoomControls = () => {
+    const { zoom, setZoom, zoomIn, zoomOut } = useContext(CanvasContext);
+    return (
+        <div className='hidden md:flex items-center gap-2 bg-secondary rounded-lg p-1'>
+            <Button variant="ghost" size="icon" className='h-8 w-8' onClick={zoomOut}><ZoomOut className='h-4 w-4'/></Button>
+            <Button variant="ghost" className='h-8 px-2 w-20' onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</Button>
+            <Button variant="ghost" size="icon" className='h-8 w-8' onClick={zoomIn}><ZoomIn className='h-4 w-4'/></Button>
+        </div>
+    )
+}
 
 export function Header() {
-  const { undo, redo, canUndo, canRedo } = useContext(CanvasContext);
+  const { undo, redo, canUndo, canRedo, canvasSize, setCanvasSize } = useContext(CanvasContext);
   
   const handleExport = () => {
     const canvasElement = document.getElementById('canvas');
@@ -58,8 +70,26 @@ export function Header() {
             <span className="sr-only">Redo</span>
           </Button>
         </div>
+         <div className='hidden md:flex items-center gap-2 text-sm'>
+            <Input 
+                type="number" 
+                className="w-20 h-9" 
+                value={canvasSize.width} 
+                onChange={(e) => setCanvasSize({ ...canvasSize, width: parseInt(e.target.value) || 0 })}
+                aria-label="Canvas Width"
+            />
+            <span>x</span>
+            <Input 
+                type="number" 
+                className="w-20 h-9" 
+                value={canvasSize.height}
+                onChange={(e) => setCanvasSize({ ...canvasSize, height: parseInt(e.target.value) || 0 })}
+                aria-label="Canvas Height"
+            />
+        </div>
       </div>
       <div className="flex items-center gap-2">
+        <ZoomControls />
         <ColorPaletteSuggester />
         
         <Popover>
