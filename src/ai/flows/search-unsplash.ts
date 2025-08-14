@@ -8,8 +8,7 @@
  * - SearchUnsplashOutput - The return type for the searchUnsplash function.
  */
 
-import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import { createApi } from 'unsplash-js';
 
 const SearchUnsplashInputSchema = z.object({
@@ -45,42 +44,18 @@ const unsplash = createApi({
     accessKey: process.env.UNSPLASH_ACCESS_KEY || '',
 });
 
-const searchUnsplashTool = ai.defineTool(
-    {
-      name: 'searchUnsplashTool',
-      description: 'Search for photos on Unsplash.',
-      inputSchema: SearchUnsplashInputSchema,
-      outputSchema: SearchUnsplashOutputSchema,
-    },
-    async (input) => {
-      if (!process.env.UNSPLASH_ACCESS_KEY) {
+export async function searchUnsplash(input: SearchUnsplashInput): Promise<SearchUnsplashOutput> {
+    if (!process.env.UNSPLASH_ACCESS_KEY) {
         throw new Error('Unsplash Access Key is not configured. Please add it to your .env file.');
-      }
-      const result = await unsplash.search.getPhotos({
+    }
+    const result = await unsplash.search.getPhotos({
         query: input.query,
         perPage: 20,
-      });
-  
-      if (result.errors) {
+    });
+
+    if (result.errors) {
         throw new Error(`Unsplash API Error: ${result.errors.join(', ')}`);
-      }
-  
-      return { images: result.response?.results || [] };
     }
-);
 
-
-const searchUnsplashFlow = ai.defineFlow(
-    {
-      name: 'searchUnsplashFlow',
-      inputSchema: SearchUnsplashInputSchema,
-      outputSchema: SearchUnsplashOutputSchema,
-    },
-    async (input) => {
-      return await searchUnsplashTool(input);
-    }
-);
-
-export async function searchUnsplash(input: SearchUnsplashInput): Promise<SearchUnsplashOutput> {
-    return searchUnsplashFlow(input);
+    return { images: result.response?.results || [] };
 }
