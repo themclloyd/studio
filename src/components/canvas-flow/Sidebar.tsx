@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Sidebar.tsx
 'use client';
 
-import { useContext, useState, useEffect, useMemo } from 'react';
+import React, { useContext, useState, useEffect, useMemo } from 'react';
 import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,6 +15,7 @@ import { Input } from '../ui/input';
 import { searchPhotosAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 
 const LayerItem = ({ element }: { element: CanvasElement }) => {
@@ -118,8 +119,8 @@ const IconsPanel = () => {
     const { addElement } = useContext(CanvasContext);
     const [searchTerm, setSearchTerm] = useState('');
 
-    const iconNames = useMemo(() => Object.keys(LucideIcons).filter(name => name.match(/^[A-Z]/)), []);
-
+    const iconNames = useMemo(() => Object.keys(LucideIcons).filter(name => name.match(/^[A-Z]/) && name !== 'default' && name !== 'createLucideIcon'), []);
+    
     const filteredIcons = useMemo(() => {
         if (!searchTerm) return iconNames;
         return iconNames.filter(name => name.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -127,13 +128,24 @@ const IconsPanel = () => {
 
     const addIconToCanvas = (iconName: string) => {
         const IconComponent = (LucideIcons as any)[iconName];
-        if (!IconComponent || !IconComponent.displayName) return;
-        
-        // This is a bit of a hack to get the SVG path data from lucide-react components
-        const iconNode = (LucideIcons as any)[iconName].render();
-        const path = iconNode.props.children.map((child: any) => child.props.d).join(' ');
+        if (!IconComponent) return;
 
-        addElement('path', { path });
+        // Use React's Children API to robustly get path data
+        const iconElement = <IconComponent />;
+        const paths: string[] = [];
+        React.Children.forEach(iconElement.props.children, (child) => {
+          if (React.isValidElement(child) && typeof child.type === 'string' && ['path', 'circle', 'rect', 'line', 'polygon', 'polyline'].includes(child.type)) {
+              // This is a simplified conversion. For a production app, you'd need a more robust SVG element to path 'd' converter.
+              // For now, we only support <path> elements directly.
+              if(child.type === 'path' && child.props.d) {
+                  paths.push(child.props.d);
+              }
+          }
+        });
+        
+        if (paths.length > 0) {
+            addElement('path', { path: paths.join(' ') });
+        }
     };
 
     return (

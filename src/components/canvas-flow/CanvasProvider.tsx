@@ -260,6 +260,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         newElement.x = canvasSize.width / 2 - 50;
         newElement.y = canvasSize.height / 2 - 50;
         newElement.data.background.value = 'transparent';
+        newElement.data.fillColor = '#ffffff';
+        newElement.data.strokeColor = 'transparent';
+        newElement.data.strokeWidth = 2;
     }
 
 
