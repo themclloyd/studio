@@ -75,6 +75,7 @@ export interface CanvasElement {
   rotation: number;
   isLocked?: boolean;
   isHidden?: boolean;
+  maskedBy: string | null;
   data: {
     background: BackgroundStyle;
     text?: string;
@@ -110,7 +111,7 @@ interface CanvasContextType {
   elements: CanvasElement[];
   addElement: (type: ElementType, data: Partial<CanvasElement['data']>) => void;
   updateElement: (id: string, updates: Partial<CanvasElement>, recordHistory?: boolean) => void;
-  updateMultipleElements: (updates: { id: string, x: number, y: number }[], recordHistory?: boolean) => void;
+  updateMultipleElements: (updates: { id: string, x?: number, y?: number, width?: number, height?: number }[], recordHistory?: boolean) => void;
   deleteElement: (id: string) => void;
   selectedElementIds: string[];
   selectElement: (id: string, shiftKey?: boolean) => void;
@@ -144,6 +145,8 @@ interface CanvasContextType {
   setZoom: (zoom: number) => void;
   zoomIn: () => void;
   zoomOut: () => void;
+  createMask: () => void;
+  removeMask: () => void;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -280,6 +283,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       rotation: 0,
       isLocked: false,
       isHidden: false,
+      maskedBy: null,
       data: {
         background: { 
           type: 'solid', 
@@ -380,13 +384,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     });
   }, [recordHistory]);
 
-  const updateMultipleElements = useCallback((updates: { id: string, x: number, y: number }[], record = true) => {
+  const updateMultipleElements = useCallback((updates: { id: string, x?: number, y?: number, width?: number, height?: number }[], record = true) => {
     setElements(prev => {
         const updatesMap = new Map(updates.map(u => [u.id, u]));
         const updatedElements = prev.map(el => {
             if (updatesMap.has(el.id)) {
-                const update = updatesMap.get(el.id)!;
-                return { ...el, x: update.x, y: update.y };
+                return { ...el, ...updatesMap.get(el.id)! };
             }
             return el;
         });
@@ -401,7 +404,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
-      const newElements = prev.filter((el) => el.id !== id);
+      const newElements = prev.filter((el) => el.id !== id && el.maskedBy !== id);
       recordHistory({ elements: newElements, selectedElementIds: [] });
       return newElements;
     });
@@ -485,6 +488,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             width: 0,
             height: 0,
             rotation: 0,
+            maskedBy: null,
             data: { 
               background: { type: 'solid', value: 'transparent' },
               color: '#ffffff',
@@ -654,6 +658,27 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setZoom(zoom - 0.1);
   }
 
+  const createMask = () => {
+    const selectedElements = getSelectedElements();
+    if (selectedElements.length !== 2) return;
+
+    const imageElement = selectedElements.find(el => el.type === 'image');
+    const maskShape = selectedElements.find(el => el.type !== 'image');
+
+    if (imageElement && maskShape) {
+        updateElement(imageElement.id, { maskedBy: maskShape.id }, true);
+    }
+  }
+
+  const removeMask = () => {
+    const selectedElements = getSelectedElements();
+    selectedElements.forEach(el => {
+        if (el.maskedBy) {
+            updateElement(el.id, { maskedBy: null }, true);
+        }
+    })
+  }
+
   const value = {
     elements,
     addElement,
@@ -692,6 +717,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     setZoom,
     zoomIn,
     zoomOut,
+    createMask,
+    removeMask
   };
   
   if (!isMounted) {

@@ -53,7 +53,7 @@ const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler,
 
 
 export const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { selectedElementIds, selectElement, updateElement, updateMultipleElements, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool, getSelectedElements } = useContext(CanvasContext);
+  const { selectedElementIds, selectElement, updateElement, updateMultipleElements, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool, getSelectedElements, createMask, removeMask } = useContext(CanvasContext);
   const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
 
@@ -111,67 +111,79 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const handleResizeStart = (e: React.MouseEvent, corner: 'tl' | 'tr' | 'bl' | 'br') => {
     e.stopPropagation();
     
-    const { x, y, width, height, rotation } = element;
-    const rad = (rotation * Math.PI) / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
+    const selectedElements = getSelectedElements();
+    const initialStates = selectedElements.map(el => ({
+        id: el.id,
+        x: el.x,
+        y: el.y,
+        width: el.width,
+        height: el.height,
+        rotation: el.rotation
+    }));
+    const multiSelect = selectedElements.length > 1;
 
-    const cx = x + width / 2;
-    const cy = y + height / 2;
+    let finalStates = initialStates;
     
-    // The pivot is the corner opposite to the one being dragged
-    const pivot = {
-      x: cx + (corner.includes('l') ? width/2 : -width/2) * cos - (corner.includes('t') ? height/2 : -height/2) * sin,
-      y: cy + (corner.includes('l') ? width/2 : -width/2) * sin + (corner.includes('t') ? height/2 : -height/2) * cos,
-    };
-    
-    let finalState: Partial<CanvasElement> = { x, y, width, height };
-
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const canvasRect = (document.getElementById('canvas')?.getBoundingClientRect() ?? { left: 0, top: 0 });
-      const mx = (moveEvent.clientX - canvasRect.left) / zoom;
-      const my = (moveEvent.clientY - canvasRect.top) / zoom;
+        const updatedStates: any[] = [];
+        initialStates.forEach(initialState => {
+            const { x, y, width, height, rotation, id } = initialState;
+            const rad = (rotation * Math.PI) / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
 
-      // Un-rotate the mouse coordinates to be relative to the element's frame
-      const dx = mx - pivot.x;
-      const dy = my - pivot.y;
-      const rotatedDx = dx * cos + dy * sin;
-      const rotatedDy = -dx * sin + dy * cos;
+            const cx = x + width / 2;
+            const cy = y + height / 2;
 
-      let newWidth = Math.abs(rotatedDx);
-      let newHeight = Math.abs(rotatedDy);
-      
-      // Handle aspect ratio lock
-      if (moveEvent.shiftKey) {
-        const originalAspectRatio = width / height;
-        if (newWidth / newHeight > originalAspectRatio) {
-          newHeight = newWidth / originalAspectRatio;
-        } else {
-          newWidth = newHeight * originalAspectRatio;
-        }
-      }
+            const pivot = {
+                x: cx + (corner.includes('l') ? width/2 : -width/2) * cos - (corner.includes('t') ? height/2 : -height/2) * sin,
+                y: cy + (corner.includes('l') ? width/2 : -width/2) * sin + (corner.includes('t') ? height/2 : -height/2) * cos,
+            };
 
-       if (newWidth < 10) newWidth = 10;
-       if (newHeight < 10) newHeight = 10;
-      
-      const newCx = pivot.x + (rotatedDx / 2);
-      const newCy = pivot.y + (rotatedDy / 2);
-      
-      const finalCx = newCx * cos - newCy * sin - (pivot.x * cos - pivot.y * sin) + pivot.x;
-      const finalCy = newCx * sin + newCy * cos - (pivot.x * sin + pivot.y * cos) + pivot.y;
+            const canvasRect = (document.getElementById('canvas')?.getBoundingClientRect() ?? { left: 0, top: 0 });
+            const mx = (moveEvent.clientX - canvasRect.left) / zoom;
+            const my = (moveEvent.clientY - canvasRect.top) / zoom;
+            
+            const dx = mx - pivot.x;
+            const dy = my - pivot.y;
+            const rotatedDx = dx * cos + dy * sin;
+            const rotatedDy = -dx * sin + dy * cos;
 
-      const finalX = finalCx - newWidth / 2;
-      const finalY = finalCy - newHeight / 2;
+            let newWidth = Math.abs(rotatedDx);
+            let newHeight = Math.abs(rotatedDy);
+            
+            if (moveEvent.shiftKey && !multiSelect) {
+                const originalAspectRatio = width / height;
+                if (newWidth / newHeight > originalAspectRatio) {
+                    newHeight = newWidth / originalAspectRatio;
+                } else {
+                    newWidth = newHeight * originalAspectRatio;
+                }
+            }
 
-      finalState = { x: finalX, y: finalY, width: newWidth, height: newHeight };
-      updateElement(element.id, finalState, false);
+            if (newWidth < 10) newWidth = 10;
+            if (newHeight < 10) newHeight = 10;
+            
+            const newCx = pivot.x + (rotatedDx / 2);
+            const newCy = pivot.y + (rotatedDy / 2);
+            
+            const finalCx = newCx * cos - newCy * sin - (pivot.x * cos - pivot.y * sin) + pivot.x;
+            const finalCy = newCx * sin + newCy * cos - (pivot.x * sin + pivot.y * cos) + pivot.y;
+
+            const finalX = finalCx - newWidth / 2;
+            const finalY = finalCy - newHeight / 2;
+            
+            updatedStates.push({ id, x: finalX, y: finalY, width: newWidth, height: newHeight });
+        });
+        
+        finalStates = updatedStates;
+        updateMultipleElements(updatedStates, false);
     };
 
     const handleMouseUp = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
-      // Final update to record history with the last calculated state
-      updateElement(element.id, finalState, true);
+      updateMultipleElements(finalStates, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -251,6 +263,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     height: element.height,
     transform: `rotate(${element.rotation}deg)`,
     mixBlendMode: element.data.blendMode,
+    clipPath: element.maskedBy ? `url(#clip-${element.maskedBy})` : 'none',
   };
 
   const wrapperStyle: React.CSSProperties = {
@@ -386,6 +399,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   
   const showResizeAndRotateHandles = isSelected && !element.isLocked && activeTool === 'select';
   const showPathNodes = isSelected && !element.isLocked && element.type === 'path' && element.data.points && activeTool === 'directSelect';
+  const selectedElements = getSelectedElements();
 
 
   return (
@@ -413,6 +427,8 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent onFocusOutside={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
+        {selectedElements.length === 2 && <ContextMenuItem onClick={createMask}>Mask</ContextMenuItem>}
+        {element.maskedBy && <ContextMenuItem onClick={removeMask}>Unmask</ContextMenuItem>}
         <ContextMenuItem onClick={() => bringForward(element.id)}>Bring Forward</ContextMenuItem>
         <ContextMenuItem onClick={() => sendBackward(element.id)}>Send Backward</ContextMenuItem>
         <ContextMenuItem className="text-red-500" onClick={() => deleteElement(element.id)}>Delete</ContextMenuItem>
