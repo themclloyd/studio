@@ -52,7 +52,7 @@ const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler,
 );
 
 
-const CanvasItem = ({ element }: { element: CanvasElement }) => {
+export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool } = useContext(CanvasContext);
   const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
@@ -76,11 +76,13 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
     };
 
-    const handleMouseUp = () => {
+    const handleMouseUp = (upEvent: MouseEvent) => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
-      const finalDx = (window.event as MouseEvent).clientX - initialMouseX;
-      const finalDy = (window.event as MouseEvent).clientY - initialMouseY;
+      
+      const finalDx = upEvent.clientX - initialMouseX;
+      const finalDy = upEvent.clientY - initialMouseY;
+      
       // Final update to record history if the element actually moved
       if (finalDx !== 0 || finalDy !== 0) {
         updateElement(element.id, { x: initialElementX + finalDx / zoom, y: initialElementY + finalDy / zoom }, true);
@@ -104,59 +106,41 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       let dx = (moveEvent.clientX - startX) / zoom;
       let dy = (moveEvent.clientY - startY) / zoom;
 
+      // Rotate mouse deltas to align with element's coordinate system
       const rotatedDx = dx * cos + dy * sin;
       const rotatedDy = -dx * sin + dy * cos;
 
       let newWidth = width;
       let newHeight = height;
-      let newX = x;
-      let newY = y;
 
-      const aspect = width / height;
-
-      if (corner.includes('r')) {
-        newWidth = width + rotatedDx;
-      }
-      if (corner.includes('l')) {
-        newWidth = width - rotatedDx;
-      }
-      if (corner.includes('b')) {
-        newHeight = height + rotatedDy;
-      }
-      if (corner.includes('t')) {
-        newHeight = height - rotatedDy;
-      }
-
-      if (e.shiftKey) {
-        const newW = newWidth;
-        const newH = newHeight;
-        if (newW/newH > aspect) {
-            newWidth = newHeight * aspect;
-        } else {
-            newHeight = newWidth / aspect;
-        }
-      }
+      if (corner.includes('r')) newWidth += rotatedDx;
+      if (corner.includes('l')) newWidth -= rotatedDx;
+      if (corner.includes('b')) newHeight += rotatedDy;
+      if (corner.includes('t')) newHeight -= rotatedDy;
 
       if (newWidth < 10) newWidth = 10;
       if (newHeight < 10) newHeight = 10;
 
+      // Calculate the change in width and height
       const dw = newWidth - width;
       const dh = newHeight - height;
 
-      if (corner.includes('l')) {
-          newX -= (newWidth - width) * cos;
-          newY -= (newWidth - width) * sin;
-      }
-      if (corner.includes('t')) {
-          newX += (newHeight - height) * sin;
-          newY -= (newHeight - height) * cos;
-      }
+      // Adjust position to keep the center fixed relative to the resize corner
+      const newX =
+        x -
+        ((dw / 2) * cos) +
+        ((dh / 2) * sin) +
+        (corner.includes('l') ? rotatedDx * cos : 0) -
+        (corner.includes('t') ? rotatedDy * sin : 0);
 
-      newX += dw/2 * cos;
-      newY += dw/2 * sin;
-      newX -= dh/2 * sin;
-      newY += dh/2 * cos;
-      
+      const newY =
+        y -
+        ((dw / 2) * sin) -
+        ((dh / 2) * cos) +
+        (corner.includes('l') ? rotatedDx * sin : 0) +
+        (corner.includes('t') ? rotatedDy * cos : 0);
+
+
       updateElement(element.id, { x: newX, y: newY, width: newWidth, height: newHeight }, false);
     };
 
