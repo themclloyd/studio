@@ -39,7 +39,7 @@ function SubmitButton() {
 export function ColorPaletteSuggester() {
   const [state, formAction] = useFormState(suggestColorPaletteAction, initialState);
   const { toast } = useToast();
-  const { updateElement, getSelectedElement, setBackgroundColor } = useContext(CanvasContext);
+  const { updateElement, getSelectedElement, setBackground } = useContext(CanvasContext);
 
   useEffect(() => {
     if (state.message === 'success' && state.palette.length > 0) {
@@ -59,9 +59,10 @@ export function ColorPaletteSuggester() {
   const applyColor = (color: string) => {
     const selectedElement = getSelectedElement();
     if (selectedElement) {
-      updateElement(selectedElement.id, { data: { ...selectedElement.data, color } });
+      const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
+      updateElement(selectedElement.id, { data: { ...selectedElement.data, background: newBackground } });
     } else {
-      setBackgroundColor(color);
+      setBackground({type: 'solid', value: color, gradient: {angle: 90, colors: [color, '#000000']}});
     }
     toast({ description: `Color ${color} applied.` });
   };

@@ -163,19 +163,27 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     cursor: 'grab'
   };
 
+  const getBackgroundStyle = (bg: any) => {
+    if (bg.type === 'image') {
+      return { backgroundImage: `url(${bg.value})`, backgroundSize: 'cover', backgroundPosition: 'center' };
+    }
+    return { background: bg.value };
+  };
+
   const renderElement = () => {
-    const contentStyle: React.CSSProperties = { width: '100%', height: '100%'};
+    const contentStyle: React.CSSProperties = { width: '100%', height: '100%', ...getBackgroundStyle(element.data.background) };
 
     switch (element.type) {
       case 'rect':
-        return <div style={{ ...contentStyle, backgroundColor: element.data.color, borderRadius: `${element.data.borderRadius || 0}px` }} />;
+        return <div style={{ ...contentStyle, borderRadius: `${element.data.borderRadius || 0}px` }} />;
       case 'circle':
-        return <div style={{ ...contentStyle, backgroundColor: element.data.color, borderRadius: '50%' }} />;
+        return <div style={{ ...contentStyle, borderRadius: '50%' }} />;
       case 'text':
         return (
             <p
               style={{
-                ...contentStyle,
+                width: '100%',
+                height: '100%',
                 color: element.data.color,
                 fontFamily: element.data.fontFamily,
                 fontSize: `${element.data.fontSize}px`,
@@ -190,21 +198,21 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
             </p>
         );
       case 'image':
-        return <img src={element.data.src} alt="canvas element" style={{ ...contentStyle, objectFit: 'cover' }} draggable="false" />
+        return <img src={element.data.src} alt="canvas element" style={{ width: '100%', height: '100%', objectFit: 'cover' }} draggable="false" />
       case 'triangle':
         return (
-            <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)', backgroundColor: element.data.color}} />
+            <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)' }} />
         )
       case 'line':
         return (
-          <div style={{ ...contentStyle, backgroundColor: element.data.color }} />
+          <div style={{ ...contentStyle }} />
         )
       case 'path':
         if (!element.data.points) return null;
         return (
           <svg
             viewBox={`0 0 ${element.width} ${element.height}`}
-            style={{ ...contentStyle, overflow: 'visible' }}
+            style={{ width: '100%', height: '100%', overflow: 'visible' }}
           >
             <path
               d={pointsToSvgPath(element.data.points)}
@@ -255,8 +263,15 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
 };
 
 export function Canvas() {
-  const { elements, canvasSize, backgroundColor, deselectAll, activeTool } = useContext(CanvasContext);
+  const { elements, canvasSize, background, deselectAll, activeTool } = useContext(CanvasContext);
   const canvasRef = useRef<HTMLDivElement>(null);
+
+  const getBackgroundStyle = () => {
+    if (background.type === 'image') {
+      return { backgroundImage: `url(${background.value})`, backgroundSize: 'cover', backgroundPosition: 'center' };
+    }
+    return { background: background.value };
+  };
 
   return (
     <div
@@ -269,7 +284,7 @@ export function Canvas() {
       style={{
         width: `${canvasSize.width}px`,
         height: `${canvasSize.height}px`,
-        backgroundColor: backgroundColor,
+        ...getBackgroundStyle(),
       }}
       onMouseDown={deselectAll}
     >

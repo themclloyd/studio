@@ -1,8 +1,8 @@
 // @/components/canvas-flow/PropertiesPanel.tsx
 'use client';
 
-import { useContext } from 'react';
-import { CanvasContext, FontWeight, FontStyle, TextAlign } from './CanvasProvider';
+import { useContext, useState, useEffect } from 'react';
+import { CanvasContext, FontWeight, FontStyle, TextAlign, BackgroundStyle, BackgroundType } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -17,14 +17,80 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
 import { Bold, Italic, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 import { Button } from '../ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate: (newStyle: BackgroundStyle) => void }) => {
+  
+  const handleTypeChange = (type: BackgroundType) => {
+    let value = style.value;
+    if (type === 'gradient') {
+        const { angle, colors } = style.gradient!;
+        value = `linear-gradient(${angle}deg, ${colors[0]}, ${colors[1]})`;
+    }
+    onUpdate({ ...style, type, value });
+  };
+
+  const handleSolidColorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    onUpdate({ ...style, type: 'solid', value: e.target.value });
+  };
+
+  const handleGradientAngleChange = (angle: number) => {
+    const newGradient = { ...style.gradient!, angle };
+    const value = `linear-gradient(${angle}deg, ${newGradient.colors[0]}, ${newGradient.colors[1]})`;
+    onUpdate({ ...style, type: 'gradient', value, gradient: newGradient });
+  };
+  
+  const handleGradientColorChange = (index: 0 | 1, color: string) => {
+    const newColors = [...style.gradient!.colors] as [string, string];
+    newColors[index] = color;
+    const newGradient = { ...style.gradient!, colors: newColors };
+    const value = `linear-gradient(${newGradient.angle}deg, ${newColors[0]}, ${newColors[1]})`;
+    onUpdate({ ...style, type: 'gradient', value, gradient: newGradient });
+  };
+
+  const handleImageUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    onUpdate({ ...style, type: 'image', value: e.target.value });
+  };
+
+  return (
+    <Tabs value={style.type} onValueChange={(val) => handleTypeChange(val as BackgroundType)} className="w-full">
+      <TabsList className="grid w-full grid-cols-3">
+        <TabsTrigger value="solid">Solid</TabsTrigger>
+        <TabsTrigger value="gradient">Gradient</TabsTrigger>
+        <TabsTrigger value="image">Image</TabsTrigger>
+      </TabsList>
+      <TabsContent value="solid" className="pt-4">
+        <div className="flex items-center gap-2">
+          <Input id="solid-color" className="p-1 h-8" type="color" value={style.type === 'solid' ? style.value : '#ffffff'} onChange={handleSolidColorChange} />
+          <Input type="text" value={style.type === 'solid' ? style.value : '#ffffff'} onChange={handleSolidColorChange} className="h-8" />
+        </div>
+      </TabsContent>
+      <TabsContent value="gradient" className="pt-4 space-y-4">
+        <div>
+          <Label>Angle ({style.gradient?.angle || 0}°)</Label>
+          <Slider min={0} max={360} step={1} value={[style.gradient?.angle || 0]} onValueChange={([val]) => handleGradientAngleChange(val)} />
+        </div>
+        <div className="flex items-center gap-2">
+            <Input className="p-1 h-8" type="color" value={style.gradient?.colors[0] || '#ffffff'} onChange={(e) => handleGradientColorChange(0, e.target.value)} />
+            <Input className="p-1 h-8" type="color" value={style.gradient?.colors[1] || '#000000'} onChange={(e) => handleGradientColorChange(1, e.target.value)} />
+        </div>
+      </TabsContent>
+      <TabsContent value="image" className="pt-4">
+        <Label htmlFor="image-url">Image URL</Label>
+        <Input id="image-url" type="text" placeholder="https://placehold.co/800x600.png" value={style.type === 'image' ? style.value : ''} onChange={handleImageUrlChange} />
+      </TabsContent>
+    </Tabs>
+  )
+};
+
 
 export function PropertiesPanel() {
-  const { getSelectedElement, updateElement, backgroundColor, setBackgroundColor } = useContext(CanvasContext);
+  const { getSelectedElement, updateElement, background, setBackground } = useContext(CanvasContext);
   const selectedElement = getSelectedElement();
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign'].includes(prop)) {
+      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
@@ -43,7 +109,10 @@ export function PropertiesPanel() {
   const renderElementProperties = () => {
     if (!selectedElement) return null;
 
-    const hasAppearance = ['rect', 'circle', 'triangle', 'line', 'text', 'path'].includes(selectedElement.type);
+    const hasAppearance = ['rect', 'circle', 'triangle'].includes(selectedElement.type);
+    const hasTextProperties = selectedElement.type === 'text';
+    const hasPathProperties = selectedElement.type === 'path';
+    const hasLineProperties = selectedElement.type === 'line';
     const hasTransform = selectedElement.type !== 'path';
 
     return (
@@ -82,18 +151,12 @@ export function PropertiesPanel() {
           </div>
         )}
 
-        {hasAppearance && (
+        {(hasAppearance || hasLineProperties) && (
             <>
                 <Separator />
                 <div className="space-y-4">
                     <h4 className="font-medium">Appearance</h4>
-                    <div>
-                        <Label htmlFor="color">{selectedElement.type === 'path' ? 'Stroke Color' : 'Color'}</Label>
-                        <div className="flex items-center gap-2">
-                          <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
-                          <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
-                        </div>
-                    </div>
+                     <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
                 </div>
             </>
         )}
@@ -105,11 +168,18 @@ export function PropertiesPanel() {
           </div>
         )}
 
-        {selectedElement.type === 'text' && (
+        {hasTextProperties && (
           <>
             <Separator />
             <div className="space-y-4">
               <h4 className="font-medium">Text</h4>
+              <div>
+                  <Label htmlFor="color">Color</Label>
+                  <div className="flex items-center gap-2">
+                    <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
+                    <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
+                  </div>
+              </div>
               <div>
                 <Label htmlFor="text-content">Content</Label>
                 <Input id="text-content" type="text" value={selectedElement.data.text} onChange={(e) => handleUpdate('text', e.target.value)} />
@@ -152,8 +222,17 @@ export function PropertiesPanel() {
           </>
         )}
 
-        {selectedElement.type === 'path' && (
+        {hasPathProperties && (
           <div className="space-y-4">
+              <Separator />
+              <h4 className="font-medium">Path</h4>
+              <div>
+                  <Label htmlFor="color">Stroke Color</Label>
+                  <div className="flex items-center gap-2">
+                    <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
+                    <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
+                  </div>
+              </div>
             <div>
               <Label htmlFor="fillColor">Fill Color</Label>
               <div className="flex items-center gap-2">
@@ -174,14 +253,12 @@ export function PropertiesPanel() {
       {selectedElement ? (
         renderElementProperties()
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <h3 className="text-lg font-semibold">Canvas</h3>
-           <div>
-              <Label htmlFor="canvas-bg">Background Color</Label>
-              <div className="flex items-center gap-2">
-                <Input id="canvas-bg" className="p-1 h-8" type="color" value={backgroundColor} onChange={(e) => setBackgroundColor(e.target.value)} />
-                <Input type="text" value={backgroundColor} onChange={(e) => setBackgroundColor(e.target.value)} className="h-8" />
-              </div>
+          <Separator />
+           <div className="space-y-4">
+             <h4 className="font-medium">Background</h4>
+              <BackgroundPanel style={background} onUpdate={setBackground} />
           </div>
         </div>
       )}

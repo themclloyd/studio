@@ -8,6 +8,16 @@ export type ActiveTool = 'select' | 'pen';
 export type FontWeight = 'normal' | 'bold';
 export type FontStyle = 'normal' | 'italic';
 export type TextAlign = 'left' | 'center' | 'right';
+export type BackgroundType = 'solid' | 'gradient' | 'image';
+
+export interface BackgroundStyle {
+  type: BackgroundType;
+  value: string; // Hex color, gradient string, or image URL
+  gradient?: {
+    angle: number;
+    colors: [string, string];
+  };
+}
 
 export interface CanvasElement {
   id: string;
@@ -18,14 +28,15 @@ export interface CanvasElement {
   height: number;
   rotation: number;
   data: {
+    background: BackgroundStyle;
     text?: string;
     fontSize?: number;
     fontFamily?: string;
     fontWeight?: FontWeight;
     fontStyle?: FontStyle;
     textAlign?: TextAlign;
-    color?: string;
-    fillColor?: string;
+    color?: string; // For text, line, path stroke
+    fillColor?: string; // For path fill
     src?: string;
     borderRadius?: number;
     points?: { x: number; y: number }[];
@@ -36,6 +47,7 @@ export interface CanvasElement {
 interface HistoryState {
   elements: CanvasElement[];
   selectedElementId: string | null;
+  background: BackgroundStyle;
 }
 
 interface CanvasContextType {
@@ -48,8 +60,8 @@ interface CanvasContextType {
   deselectAll: (e: React.MouseEvent) => void;
   getSelectedElement: () => CanvasElement | null;
   canvasSize: { width: number; height: number };
-  backgroundColor: string;
-  setBackgroundColor: (color: string) => void;
+  background: BackgroundStyle;
+  setBackground: (bg: BackgroundStyle) => void;
   activeTool: ActiveTool;
   setActiveTool: (tool: ActiveTool) => void;
   bringForward: (id: string) => void;
@@ -83,11 +95,17 @@ function getBoundingBox(points: {x:number, y:number}[]) {
     return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
 }
 
+const defaultBackground: BackgroundStyle = {
+  type: 'solid',
+  value: '#ffffff',
+  gradient: { angle: 90, colors: ['#ffffff', '#000000'] }
+};
+
 export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [elements, setElements] = useState<CanvasElement[]>([]);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [canvasSize] = useState({ width: 800, height: 600 });
-  const [backgroundColor, setBackgroundColor] = useState('#ffffff');
+  const [background, setBackgroundState] = useState<BackgroundStyle>(defaultBackground);
   const [activeTool, setActiveTool] = useState<ActiveTool>('select');
   const [isDrawing, setIsDrawing] = useState(false);
   const drawingElementRef = useRef<CanvasElement | null>(null);
@@ -96,10 +114,16 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [historyIndex, setHistoryIndex] = useState(-1);
   const isUpdatingFromHistory = useRef(false);
 
-  const recordHistory = (newElements: CanvasElement[], newSelectedId: string | null) => {
+  const recordHistory = (newElements: CanvasElement[], newSelectedId: string | null, newBackground: BackgroundStyle) => {
     if (isUpdatingFromHistory.current) return;
+    const currentSnapshot = { elements, selectedElementId, background };
+    const newSnapshot = { elements: newElements, selectedElementId: newSelectedId, background: newBackground };
+
+    // Avoid recording if nothing changed
+    if (JSON.stringify(currentSnapshot) === JSON.stringify(newSnapshot)) return;
+
     const newHistory = history.slice(0, historyIndex + 1);
-    newHistory.push({ elements: newElements, selectedElementId: newSelectedId });
+    newHistory.push(newSnapshot);
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
   };
@@ -111,10 +135,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       const prevState = history[newIndex];
       setElements(prevState.elements);
       setSelectedElementId(prevState.selectedElementId);
+      setBackgroundState(prevState.background);
       setHistoryIndex(newIndex);
-      requestAnimationFrame(() => {
-        isUpdatingFromHistory.current = false;
-      });
+      requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
   };
   
@@ -125,10 +148,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       const nextState = history[newIndex];
       setElements(nextState.elements);
       setSelectedElementId(nextState.selectedElementId);
+      setBackgroundState(nextState.background);
       setHistoryIndex(newIndex);
-      requestAnimationFrame(() => {
-        isUpdatingFromHistory.current = false;
-      });
+      requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
   };
 
@@ -142,7 +164,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       height: 100,
       rotation: 0,
       data: {
-        color: '#9F5BBA',
+        background: { type: 'solid', value: '#9F5BBA', gradient: { angle: 90, colors: ['#9F5BBA', '#46B5D1'] } },
+        color: '#000000',
         fillColor: 'transparent',
         fontSize: 24,
         fontFamily: 'Inter',
@@ -157,6 +180,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
     if (type === 'text') {
       newElement.height = 40;
+      newElement.data.background.value = 'transparent'; // Text background should be transparent
     } else if (type === 'triangle' || type === 'circle') {
       newElement.width = 150;
       newElement.height = 150;
@@ -169,15 +193,14 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
     setElements((prev) => {
       const newElements = [...prev, newElement];
-      recordHistory(newElements, newElement.id);
+      recordHistory(newElements, newElement.id, background);
       return newElements;
     });
     setSelectedElementId(newElement.id);
-  }, [canvasSize, historyIndex, history]);
+  }, [canvasSize, background]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
-      let newElements: CanvasElement[] | null = null;
       const updatedElements = prev.map((el) => {
         if (el.id === id) {
           const updatedEl = { ...el, ...updates };
@@ -190,25 +213,27 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       });
       
       if (record) {
-          newElements = updatedElements;
-      }
-      if (newElements) {
-        recordHistory(newElements, id);
+        recordHistory(updatedElements, id, background);
       }
       return updatedElements;
     });
-  }, [history, historyIndex]);
+  }, [background]);
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
       const newElements = prev.filter((el) => el.id !== id);
-      recordHistory(newElements, null);
+      recordHistory(newElements, null, background);
       return newElements;
     });
     if(selectedElementId === id) {
       setSelectedElementId(null);
     }
   }
+
+  const setBackground = (bg: BackgroundStyle) => {
+    setBackgroundState(bg);
+    recordHistory(elements, selectedElementId, bg);
+  };
 
   const reorderElement = (id: string, direction: 'forward' | 'backward') => {
     setElements(prev => {
@@ -227,7 +252,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       } else if (direction === 'backward') {
         newElements.unshift(element);
       }
-      recordHistory(newElements, id);
+      recordHistory(newElements, id, background);
       return newElements;
     });
   }
@@ -262,6 +287,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             height: 0,
             rotation: 0,
             data: { 
+              background: { type: 'solid', value: 'transparent' },
               color: '#333333',
               fillColor: 'transparent',
               strokeWidth: 4,
@@ -296,10 +322,11 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         const handleMouseUp = () => {
             setIsDrawing(false);
             if (drawingElementRef.current) {
+              const finalElements = elements.map(el => el.id === drawingElementRef.current!.id ? drawingElementRef.current! : el);
               if (drawingElementRef.current.data.points && drawingElementRef.current.data.points.length < 2) {
-                deleteElement(drawingElementRef.current.id)
+                deleteElement(drawingElementRef.current.id);
               } else {
-                recordHistory(elements, drawingElementRef.current.id);
+                recordHistory(finalElements, drawingElementRef.current.id, background);
               }
             }
             drawingElementRef.current = null;
@@ -327,8 +354,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     deselectAll,
     getSelectedElement,
     canvasSize,
-    backgroundColor,
-    setBackgroundColor,
+    background,
+    setBackground,
     activeTool,
     setActiveTool,
     bringForward,
