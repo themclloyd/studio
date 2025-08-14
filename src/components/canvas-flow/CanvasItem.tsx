@@ -208,7 +208,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     let finalRotation = initialRotation;
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-        const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
+        const currentAngle = Math.atan2(moveEvent.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
         let newRotation = initialRotation + (currentAngle - startAngle);
         if (moveEvent.shiftKey) {
             newRotation = Math.round(newRotation / 15) * 15;
