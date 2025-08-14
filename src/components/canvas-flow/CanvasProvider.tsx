@@ -4,7 +4,7 @@
 import React, { createContext, useState, useCallback, ReactNode, useRef, useEffect } from 'react';
 
 export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle' | 'line' | 'path';
-export type ActiveTool = 'select' | 'pen';
+export type ActiveTool = 'select' | 'pen' | 'directSelect';
 export type FontWeight = 'normal' | 'bold';
 export type FontStyle = 'normal' | 'italic';
 export type TextAlign = 'left' | 'center' | 'right';
@@ -397,12 +397,15 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     } else {
         setSelectedElementIds([id]);
     }
-    setActiveTool('select');
+    // Don't switch tool if we are in direct select mode
+    if (activeTool !== 'directSelect') {
+        setActiveTool('select');
+    }
   };
 
   const deselectAll = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('aside')) return;
-    if (activeTool === 'select') {
+    if (activeTool === 'select' || activeTool === 'directSelect') {
       if (selectedElementIds.length > 0) {
         recordHistory({ selectedElementIds: [] });
       }

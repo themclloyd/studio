@@ -43,15 +43,24 @@ function pointsToSvgPath(points: { x: number; y: number }[]): string {
     return path;
 }
 
+const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler, x: number, y: number }) => (
+    <div 
+        className="absolute w-3 h-3 bg-blue-500 border-2 border-white rounded-full cursor-move"
+        style={{ left: x, top: y, transform: 'translate(-50%, -50%)' }}
+        onMouseDown={onMouseDown}
+    />
+);
+
+
 const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom } = useContext(CanvasContext);
+  const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool } = useContext(CanvasContext);
   const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
 
   if (element.isHidden) return null;
 
   const handleSelectAndDragStart = (e: React.MouseEvent) => {
-    if (isDrawing || element.isLocked) return;
+    if (isDrawing || element.isLocked || activeTool === 'directSelect') return;
     e.stopPropagation();
     selectElement(element.id, e.shiftKey);
 
@@ -164,6 +173,36 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
   };
+
+  const handleNodeDragStart = (e: React.MouseEvent, index: number) => {
+    e.stopPropagation();
+    const initialMouseX = e.clientX;
+    const initialMouseY = e.clientY;
+    
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+        const dx = (moveEvent.clientX - initialMouseX) / zoom;
+        const dy = (moveEvent.clientY - initialMouseY) / zoom;
+
+        const newPoints = element.data.points!.map((p, i) => {
+            if (i === index) {
+                return { x: p.x + dx, y: p.y + dy };
+            }
+            return p;
+        });
+        
+        updateElement(element.id, { data: { ...element.data, points: newPoints } }, false);
+    };
+
+    const handleMouseUp = () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+        // Final update to record history. We need to recalculate bounding box
+        updateElement(element.id, { data: { ...element.data } }, true);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
   
   const commonStyle: React.CSSProperties = {
     position: 'absolute',
@@ -177,10 +216,17 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const wrapperStyle: React.CSSProperties = {
     ...commonStyle,
     transformOrigin: 'center center',
-    outline: isSelected ? '2px solid hsl(var(--ring))' : 'none',
+    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--ring))' : 'none',
     outlineOffset: '4px',
-    cursor: element.isLocked ? 'not-allowed' : 'grab',
-    mixBlendMode: element.data.blendMode || 'normal',
+    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
+  };
+  
+  const pathWrapperStyle: React.CSSProperties = {
+    ...commonStyle,
+    transformOrigin: 'top left', // Paths should rotate around their top-left corner
+    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--ring))' : 'none',
+    outlineOffset: '4px',
+    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
   };
 
   const getBackgroundStyle = (bg: any) => {
@@ -262,14 +308,16 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         return (
           <svg
             viewBox={element.data.path ? "0 0 24 24" : `0 0 ${element.width} ${element.height}`}
-            style={{ width: '100%', height: '100%', overflow: 'visible', position: 'absolute', left: 0, top: 0 }}
+            style={{ width: '100%', height: '100%', overflow: 'visible' }}
             preserveAspectRatio="none"
           >
             <path
               d={element.data.path || pointsToSvgPath(element.data.points!)}
               fill={element.data.fillColor || 'transparent'}
               stroke={element.data.strokeColor}
-              strokeWidth={element.data.path ? (element.data.strokeWidth || 0) : element.data.strokeWidth} // Don't scale stroke for drawn paths
+              strokeWidth={element.data.strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
           </svg>
@@ -278,13 +326,17 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         return null;
     }
   };
+  
+  const showResizeAndRotateHandles = isSelected && !element.isLocked && activeTool === 'select';
+  const showPathNodes = isSelected && !element.isLocked && element.type === 'path' && element.data.points && activeTool === 'directSelect';
+
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div ref={itemRef} style={wrapperStyle} onMouseDown={handleSelectAndDragStart}>
+        <div ref={itemRef} style={element.type === 'path' ? pathWrapperStyle : wrapperStyle} onMouseDown={handleSelectAndDragStart} onClick={(e) => { e.stopPropagation(); selectElement(element.id, e.shiftKey)}}>
             {renderElement()}
-            {isSelected && !element.isLocked && (
+            {showResizeAndRotateHandles && (
               <>
                 <RotationHandle onMouseDown={handleRotateStart}/>
                 <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
@@ -293,6 +345,14 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
                 <ResizeHandle className="bottom-0 right-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
               </>
             )}
+             {showPathNodes && element.data.points?.map((point, index) => (
+                <PathNode 
+                    key={index} 
+                    x={point.x} 
+                    y={point.y} 
+                    onMouseDown={(e) => handleNodeDragStart(e, index)}
+                />
+            ))}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent onFocusOutside={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>

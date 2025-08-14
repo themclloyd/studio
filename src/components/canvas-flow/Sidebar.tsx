@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
+import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Eye, EyeOff, Lock, Unlock, MousePointerClick } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -467,13 +467,20 @@ export function SidebarContent() {
           <div className="space-y-4">
             <div>
                 <h4 className="font-medium mb-2 text-sm text-muted-foreground px-1">Tools</h4>
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                     <Button variant={activeTool === 'pen' ? 'secondary' : 'ghost'} className="h-auto flex-col items-start p-3 gap-1" onClick={() => setActiveTool('pen')}>
                         <div className="flex items-center gap-2">
                             <PenTool className="h-5 w-5" /> 
                             <span className='font-semibold'>Pen</span>
                         </div>
-                        <span className="text-xs text-muted-foreground font-normal text-left">Draw freeform lines and shapes</span>
+                        <span className="text-xs text-muted-foreground font-normal text-left">Draw freeform lines</span>
+                    </Button>
+                     <Button variant={activeTool === 'directSelect' ? 'secondary' : 'ghost'} className="h-auto flex-col items-start p-3 gap-1" onClick={() => setActiveTool('directSelect')}>
+                        <div className="flex items-center gap-2">
+                            <MousePointerClick className="h-5 w-5" /> 
+                            <span className='font-semibold'>Direct Select</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground font-normal text-left">Edit path points</span>
                     </Button>
                 </div>
             </div>
