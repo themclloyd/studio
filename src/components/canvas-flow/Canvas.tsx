@@ -211,6 +211,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     width: element.width,
     height: element.height,
     transform: `rotate(${element.rotation}deg)`,
+    mixBlendMode: element.data.blendMode,
   };
 
   const wrapperStyle: React.CSSProperties = {
