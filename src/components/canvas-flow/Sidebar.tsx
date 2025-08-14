@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Save, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
+import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Save, Eye, EyeOff, Lock, Unlock, Sparkles } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { searchPhotosAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { useDropzone } from 'react-dropzone';
+import { ImageGenerator } from './ImageGenerator';
 
 
 const LayerItem = ({ element }: { element: CanvasElement }) => {
@@ -84,6 +85,23 @@ const LayerItem = ({ element }: { element: CanvasElement }) => {
 }
 
 const PhotosPanel = () => {
+    return (
+        <Tabs defaultValue="search" className="w-full">
+            <TabsList className="w-full rounded-none">
+                <TabsTrigger value="search" className="flex-1 rounded-none">Search</TabsTrigger>
+                <TabsTrigger value="generate" className="flex-1 rounded-none">Generate</TabsTrigger>
+            </TabsList>
+            <TabsContent value="search">
+                <PhotosSearchPanel />
+            </TabsContent>
+            <TabsContent value="generate">
+                <ImageGenerator />
+            </TabsContent>
+        </Tabs>
+    )
+}
+
+const PhotosSearchPanel = () => {
     const { addElement } = useContext(CanvasContext);
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = useState('Abstract');
