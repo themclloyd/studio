@@ -152,9 +152,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [historyIndex, setHistoryIndex] = useState(-1);
   const isUpdatingFromHistory = useRef(false);
   
-  const [hydrated, setHydrated] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
-    setHydrated(true);
+    setIsMounted(true);
   }, []);
 
 
@@ -443,9 +443,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     canRedo: historyIndex < history.length - 1
   };
   
-  if (!hydrated) {
+  if (!isMounted) {
     return null;
   }
 
-  return <CanvasContext.Provider value={value}><div suppressHydrationWarning>{children}</div></CanvasContext.Provider>;
+  return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;
 };
