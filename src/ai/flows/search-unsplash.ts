@@ -75,21 +75,9 @@ const searchUnsplashFlow = ai.defineFlow(
       name: 'searchUnsplashFlow',
       inputSchema: SearchUnsplashInputSchema,
       outputSchema: SearchUnsplashOutputSchema,
-      tools: [searchUnsplashTool]
     },
-    async (input, G) => {
-        const llmResponse = await G.generate({
-          prompt: `Search for photos on Unsplash about ${input.query}`,
-          tools: [searchUnsplashTool],
-        });
-    
-        const toolResponse = llmResponse.toolRequest();
-        if (toolResponse) {
-          const toolOutput = await G.runTool(toolResponse);
-          return toolOutput?.output as any;
-        }
-
-        return { images: [] };
+    async (input) => {
+      return await searchUnsplashTool(input);
     }
 );
 
