@@ -1,23 +1,21 @@
 // @/components/canvas-flow/Sidebar.tsx
 'use client';
 
-import { useContext } from 'react';
-import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline } from 'lucide-react';
+import { useContext, useState } from 'react';
+import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { CanvasContext } from './CanvasProvider';
+import { CanvasContext, CanvasElement } from './CanvasProvider';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Separator } from '../ui/separator';
+import { Input } from '../ui/input';
+import { searchPhotosAction } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
 
-const TemplateItem = ({ src, hint }: { src: string, hint: string }) => (
-  <button className="w-full overflow-hidden rounded-md border border-border transition-transform hover:scale-105 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2">
-    <Image src={src} alt="Template" width={200} height={250} className="object-cover w-full" data-ai-hint={hint} />
-  </button>
-);
 
-const LayerItem = ({ element }: { element: any }) => {
+const LayerItem = ({ element }: { element: CanvasElement }) => {
     const { selectedElementId, selectElement } = useContext(CanvasContext);
     const isSelected = selectedElementId === element.id;
 
@@ -46,6 +44,64 @@ const LayerItem = ({ element }: { element: any }) => {
         </button>
     )
 }
+
+const PhotosPanel = () => {
+    const { addElement } = useContext(CanvasContext);
+    const { toast } = useToast();
+    const [searchTerm, setSearchTerm] = useState('Abstract');
+    const [images, setImages] = useState<any[]>([]);
+    const [loading, setLoading] = useState(false);
+
+    const handleSearch = async (e?: React.FormEvent) => {
+        e?.preventDefault();
+        if (!searchTerm) return;
+        setLoading(true);
+        const result = await searchPhotosAction(searchTerm);
+        setLoading(false);
+        if (result.message === 'success') {
+            setImages(result.images);
+        } else {
+            toast({
+                title: 'Error searching photos',
+                description: result.message,
+                variant: 'destructive',
+            })
+        }
+    }
+
+    // Initial search
+    useState(() => {
+        handleSearch();
+    });
+
+    return (
+        <div className='p-4 mt-0 space-y-4'>
+            <form onSubmit={handleSearch} className="flex w-full items-center space-x-2">
+                <Input 
+                    type="text" 
+                    placeholder="Search for photos..." 
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="flex-1"
+                />
+                <Button type="submit" size="icon" disabled={loading}>
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                </Button>
+            </form>
+            <div className="grid grid-cols-2 gap-2">
+                {images.map((img) => (
+                    <button key={img.id} className="w-full overflow-hidden rounded-md border border-border group" onClick={() => addElement('image', { src: img.urls.regular})}>
+                        <Image src={img.urls.small} alt={img.alt_description || 'Unsplash Photo'} width={150} height={100} className="object-cover w-full h-full transition-transform group-hover:scale-105" />
+                    </button>
+                ))}
+            </div>
+            {images.length > 0 && (
+                <p className="text-xs text-center text-muted-foreground">Photos by <a href="https://unsplash.com" target="_blank" rel="noopener noreferrer" className='underline'>Unsplash</a></p>
+            )}
+        </div>
+    )
+}
+
 
 export function SidebarContent() {
   const { addElement, elements, activeTool, setActiveTool } = useContext(CanvasContext);
@@ -79,10 +135,10 @@ export function SidebarContent() {
             <div>
                 <h4 className="font-medium mb-2 text-sm text-muted-foreground px-2">Shapes</h4>
                 <div className="grid grid-cols-2 gap-2">
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('rect', { color: '#46B5D1' })}><Square className="h-8 w-8 text-muted-foreground" /> Rect</Button>
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('circle', { color: '#9F5BBA' })}><Circle className="h-8 w-8 text-muted-foreground" /> Circle</Button>
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('line', { color: '#333333' })}><Minus className="h-8 w-8 text-muted-foreground" /> Line</Button>
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('triangle', { color: '#FBBF24' })}><Triangle className="h-8 w-8 text-muted-foreground" /> Triangle</Button>
+                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('rect', { background: { type: 'solid', value: '#46B5D1'} })}><Square className="h-8 w-8 text-muted-foreground" /> Rect</Button>
+                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('circle', { background: { type: 'solid', value: '#9F5BBA'} })}><Circle className="h-8 w-8 text-muted-foreground" /> Circle</Button>
+                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('line', { background: { type: 'solid', value: '#333333'} })}><Minus className="h-8 w-8 text-muted-foreground" /> Line</Button>
+                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('triangle', { background: { type: 'solid', value: '#FBBF24'} })}><Triangle className="h-8 w-8 text-muted-foreground" /> Triangle</Button>
                 </div>
             </div>
           </div>
@@ -103,14 +159,8 @@ export function SidebarContent() {
             <Button className="w-full text-base h-auto py-3" variant="outline" onClick={() => addElement('text', { text: 'Some body text', fontSize: 16, width: 200, height: 25 })}>Add body text</Button>
           </div>
         </TabsContent>
-        <TabsContent value="photos" className="p-4 mt-0">
-          <div className="grid grid-cols-2 gap-2">
-              {[...Array(8)].map((_, i) => (
-                  <button key={i} className="w-full overflow-hidden rounded-md border border-border group" onClick={() => addElement('image', { src: `https://placehold.co/400x300.png`})}>
-                      <Image src={`https://placehold.co/400x300.png`} alt={`Stock photo ${i}`} width={150} height={100} className="object-cover w-full h-full transition-transform group-hover:scale-105" data-ai-hint="nature landscape" />
-                  </button>
-              ))}
-          </div>
+        <TabsContent value="photos" className="p-0 mt-0">
+          <PhotosPanel />
         </TabsContent>
         <TabsContent value="uploads" className="p-4 mt-0">
             <div className="flex flex-col items-center justify-center h-full border-2 border-dashed border-muted-foreground/30 rounded-lg p-8 text-center">

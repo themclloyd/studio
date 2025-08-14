@@ -2,14 +2,15 @@
 'use server';
 
 import { suggestColorPalette, SuggestColorPaletteInput } from '@/ai/flows/suggest-color-palette';
+import { searchUnsplash, SearchUnsplashInput } from '@/ai/flows/search-unsplash';
 import { z } from 'zod';
 
-const inputSchema = z.object({
+const suggestPaletteSchema = z.object({
   theme: z.string().min(3, "Theme must be at least 3 characters long."),
 });
 
 export async function suggestColorPaletteAction(prevState: any, formData: FormData) {
-  const validatedFields = inputSchema.safeParse({
+  const validatedFields = suggestPaletteSchema.safeParse({
     theme: formData.get('theme'),
   });
 
@@ -31,4 +32,22 @@ export async function suggestColorPaletteAction(prevState: any, formData: FormDa
     console.error(error);
     return { message: 'An error occurred on the server.', palette: [], errors: {} };
   }
+}
+
+const searchPhotosSchema = z.object({
+  query: z.string().min(1, "Search query cannot be empty."),
+});
+
+export async function searchPhotosAction(query: string) {
+    const validatedFields = searchPhotosSchema.safeParse({ query });
+    if (!validatedFields.success) {
+        return { message: 'Invalid search query.', images: [] };
+    }
+    try {
+        const result = await searchUnsplash({ query: validatedFields.data.query });
+        return { message: 'success', images: result.images };
+    } catch (error: any) {
+        console.error(error);
+        return { message: error.message || 'An error occurred on the server.', images: [] };
+    }
 }
