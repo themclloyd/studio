@@ -62,10 +62,12 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const handleSelectAndDragStart = (e: React.MouseEvent) => {
     if (isDrawing || element.isLocked || activeTool === 'directSelect') return;
     e.stopPropagation();
+    
+    // Only select if not already selected to avoid re-triggering on every drag start
     if (!isSelected) {
       selectElement(element.id, e.shiftKey);
     }
-
+  
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
     const { x: initialElementX, y: initialElementY } = element;
@@ -75,7 +77,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       const dy = (moveEvent.clientY - initialMouseY) / zoom;
       updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
     };
-
+  
     const handleMouseUp = (upEvent: MouseEvent) => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
@@ -88,10 +90,11 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         updateElement(element.id, { x: initialElementX + finalDx / zoom, y: initialElementY + finalDy / zoom }, true);
       }
     };
-
+  
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
   };
+  
   
   const handleResizeStart = (e: React.MouseEvent, corner: 'tl' | 'tr' | 'bl' | 'br') => {
     e.stopPropagation();
@@ -112,6 +115,8 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
       let newWidth = width;
       let newHeight = height;
+      let newX = x;
+      let newY = y;
 
       if (corner.includes('r')) newWidth += rotatedDx;
       if (corner.includes('l')) newWidth -= rotatedDx;
@@ -120,26 +125,21 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
       if (newWidth < 10) newWidth = 10;
       if (newHeight < 10) newHeight = 10;
-
-      // Calculate the change in width and height
+      
       const dw = newWidth - width;
       const dh = newHeight - height;
+      
+      // Adjust position based on corner, maintaining the opposite corner's position
+      if (corner.includes('l')) newX += (rotatedDx * cos);
+      if (corner.includes('t')) newX -= (rotatedDy * sin);
+      if (corner.includes('l')) newY += (rotatedDx * sin);
+      if (corner.includes('t')) newY += (rotatedDy * cos);
 
-      // Adjust position to keep the center fixed relative to the resize corner
-      const newX =
-        x -
-        ((dw / 2) * cos) +
-        ((dh / 2) * sin) +
-        (corner.includes('l') ? rotatedDx * cos : 0) -
-        (corner.includes('t') ? rotatedDy * sin : 0);
-
-      const newY =
-        y -
-        ((dw / 2) * sin) -
-        ((dh / 2) * cos) +
-        (corner.includes('l') ? rotatedDx * sin : 0) +
-        (corner.includes('t') ? rotatedDy * cos : 0);
-
+      // Recenter the element
+      newX -= dw/2 * cos;
+      newY -= dw/2 * sin;
+      newX += dh/2 * sin;
+      newY -= dh/2 * cos;
 
       updateElement(element.id, { x: newX, y: newY, width: newWidth, height: newHeight }, false);
     };
