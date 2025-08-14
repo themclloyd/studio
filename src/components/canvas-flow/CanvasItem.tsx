@@ -53,7 +53,7 @@ const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler,
 
 
 export const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool } = useContext(CanvasContext);
+  const { elements, selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool, getSelectedElements } = useContext(CanvasContext);
   const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
 
@@ -71,41 +71,37 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
     
+    // Store initial positions of all selected elements
+    const selectedElements = getSelectedElements();
+    const initialPositions = selectedElements.map(el => ({ id: el.id, x: el.x, y: el.y }));
+    
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = (moveEvent.clientX - initialMouseX) / zoom;
       const dy = (moveEvent.clientY - initialMouseY) / zoom;
 
-      const updatedElements = getSelectedElements().map(el => ({
-        id: el.id,
-        x: el.x + dx,
-        y: el.y + dy
+      const updatedElements = initialPositions.map(initial => ({
+        id: initial.id,
+        x: initial.x + dx,
+        y: initial.y + dy
       }));
 
-      // A bit of a hack to update multiple elements at once without recording history
-      // Ideally we would have a dedicated multi-update function
       updatedElements.forEach(update => {
         updateElement(update.id, { x: update.x, y: update.y }, false);
       });
     };
   
     const handleMouseUp = (upEvent: MouseEvent) => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-      
-      const finalDx = (upEvent.clientX - initialMouseX) / zoom;
-      const finalDy = (upEvent.clientY - initialMouseY) / zoom;
-      
-      // Final update to record history if the element actually moved
-      if (finalDx !== 0 || finalDy !== 0) {
-        const selectedElements = getSelectedElements();
-        selectedElements.forEach(el => {
-            // Re-fetch the original element from the provider before the drag started to get the correct initial position
-            const originalElement = elements.find(e => e.id === el.id);
-            if (originalElement) {
-                updateElement(el.id, { x: originalElement.x + finalDx, y: originalElement.y + finalDy }, true);
-            }
-        });
-      }
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+        
+        const finalDx = (upEvent.clientX - initialMouseX) / zoom;
+        const finalDy = (upEvent.clientY - initialMouseY) / zoom;
+        
+        if (finalDx !== 0 || finalDy !== 0) {
+            initialPositions.forEach(initial => {
+                updateElement(initial.id, { x: initial.x + finalDx, y: initial.y + finalDy }, true);
+            });
+        }
     };
   
     window.addEventListener('mousemove', handleMouseMove);
@@ -122,6 +118,8 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
 
+    let finalState = { x, y, width, height };
+
     const handleMouseMove = (moveEvent: MouseEvent) => {
       let dx = (moveEvent.clientX - startX) / zoom;
       let dy = (moveEvent.clientY - startY) / zoom;
@@ -134,38 +132,57 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       let newHeight = height;
       let newX = x;
       let newY = y;
+      
+      const aspectRatio = width / height;
 
-      if (corner.includes('r')) newWidth += rotatedDx;
-      if (corner.includes('l')) newWidth -= rotatedDx;
-      if (corner.includes('b')) newHeight += rotatedDy;
-      if (corner.includes('t')) newHeight -= rotatedDy;
-
+      if (moveEvent.shiftKey) {
+          if (corner.includes('r')) {
+              newWidth += rotatedDx;
+              newHeight = newWidth / aspectRatio;
+          } else if (corner.includes('l')) {
+              newWidth -= rotatedDx;
+              newHeight = newWidth / aspectRatio;
+          }
+          // Similar logic for top/bottom if needed, but this covers corners
+      } else {
+          if (corner.includes('r')) newWidth += rotatedDx;
+          if (corner.includes('l')) newWidth -= rotatedDx;
+          if (corner.includes('b')) newHeight += rotatedDy;
+          if (corner.includes('t')) newHeight -= rotatedDy;
+      }
+      
       if (newWidth < 10) newWidth = 10;
       if (newHeight < 10) newHeight = 10;
       
       const dw = newWidth - width;
       const dh = newHeight - height;
       
-      // Adjust position based on corner, maintaining the opposite corner's position
-      if (corner.includes('l')) newX += (rotatedDx * cos);
-      if (corner.includes('t')) newX -= (rotatedDy * sin);
-      if (corner.includes('l')) newY += (rotatedDx * sin);
-      if (corner.includes('t')) newY += (rotatedDy * cos);
+      // Calculate position shift based on how width/height changed
+      const shiftX = (dw / 2) * cos - (dh / 2) * sin;
+      const shiftY = (dw / 2) * sin + (dh / 2) * cos;
 
-      // Recenter the element
-      newX -= dw/2 * cos;
-      newY -= dw/2 * sin;
-      newX += dh/2 * sin;
-      newY -= dh/2 * cos;
+      newX = x + shiftX;
+      newY = y + shiftY;
 
-      updateElement(element.id, { x: newX, y: newY, width: newWidth, height: newHeight }, false);
+      // Adjust position to keep the opposite corner fixed
+      if (corner.includes('l')) {
+        newX += (rotatedDx * cos);
+        newY += (rotatedDx * sin);
+      }
+      if (corner.includes('t')) {
+        newX += (-rotatedDy * sin);
+        newY += (rotatedDy * cos);
+      }
+      
+      finalState = { x: newX, y: newY, width: newWidth, height: newHeight };
+      updateElement(element.id, finalState, false);
     };
 
     const handleMouseUp = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
-      // Final update to record history
-      updateElement(element.id, { x: element.x, y: element.y, width: element.width, height: element.height }, true);
+      // Final update to record history with the last calculated state
+      updateElement(element.id, finalState, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -177,8 +194,8 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     if (!itemRef.current) return;
     
     const box = itemRef.current.getBoundingClientRect();
-    const centerX = box.left + box.width / 2;
-    const centerY = box.top + box.height / 2;
+    const centerX = box.left + (box.width / 2);
+    const centerY = box.top + (box.height / 2);
     const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
     const initialRotation = element.rotation;
 
@@ -378,7 +395,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div ref={itemRef} style={element.type === 'path' ? pathWrapperStyle : wrapperStyle} onMouseDown={handleSelectAndDragStart} onClick={(e) => { e.stopPropagation(); selectElement(element.id, e.shiftKey)}}>
+        <div ref={itemRef} style={element.type === 'path' ? pathWrapperStyle : wrapperStyle} onMouseDown={handleSelectAndDragStart} onClick={(e) => { if (activeTool === 'select') { e.stopPropagation(); selectElement(element.id, e.shiftKey)}}}>
             {renderElement()}
             {showResizeAndRotateHandles && (
               <>
@@ -407,3 +424,5 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     </ContextMenu>
   );
 };
+
+    
