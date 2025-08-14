@@ -1,7 +1,7 @@
 // @/components/canvas-flow/CanvasProvider.tsx
 'use client';
 
-import React, { createContext, useState, useCallback, ReactNode, useRef } from 'react';
+import React, { createContext, useState, useCallback, ReactNode, useRef, useEffect } from 'react';
 
 export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle' | 'line' | 'path';
 export type ActiveTool = 'select' | 'pen';
@@ -126,6 +126,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [history, setHistory] = useState<HistoryState[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const isUpdatingFromHistory = useRef(false);
+  
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
 
   const recordHistory = (newElements: CanvasElement[], newSelectedId: string | null, newBackground: BackgroundStyle) => {
     if (isUpdatingFromHistory.current) return;
@@ -221,7 +227,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       return newElements;
     });
     setSelectedElementId(newElement.id);
-  }, [canvasSize, background]);
+  }, [canvasSize, background, history, historyIndex]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
@@ -241,7 +247,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       }
       return updatedElements;
     });
-  }, [background]);
+  }, [background, history, historyIndex]);
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
@@ -391,6 +397,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     canUndo: historyIndex > 0,
     canRedo: historyIndex < history.length - 1
   };
+  
+  if (!hydrated) {
+    return null;
+  }
 
-  return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;
+  return <CanvasContext.Provider value={value}><div suppressHydrationWarning>{children}</div></CanvasContext.Provider>;
 };
+
+    

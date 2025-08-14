@@ -19,8 +19,6 @@ const config = {
     extend: {
       fontFamily: {
         sans: ['Inter', 'sans-serif'],
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -82,3 +80,5 @@ const config = {
 } satisfies Config
 
 export default config
+
+    
