@@ -203,7 +203,7 @@ const IconsPanel = () => {
 }
 
 const ColorStylesPanel = () => {
-    const { savedColors, addSavedColor, removeSavedColor, getSelectedElement, updateElement } = useContext(CanvasContext);
+    const { savedColors, addSavedColor, removeSavedColor, getSelectedElement, updateElement, setBackground } = useContext(CanvasContext);
     const selectedElement = getSelectedElement();
 
     const handleSelectColor = (color: string) => {
@@ -216,6 +216,8 @@ const ColorStylesPanel = () => {
                 const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
                 updateElement(selectedElement.id, { data: { background: newBackground } }, true);
             }
+         } else {
+             setBackground({type: 'solid', value: color, gradient: {angle: 90, colors: [{color, stop:0}, {color:'#000000', stop:100}]}});
          }
     }
     
@@ -223,11 +225,14 @@ const ColorStylesPanel = () => {
         <div className="space-y-2 p-4">
             <div className="flex justify-between items-center">
                 <h4 className="font-medium">Color Styles</h4>
-                 <Button onClick={() => addSavedColor(selectedElement?.data.background.value || '#ffffff')} size="sm" disabled={!selectedElement || selectedElement.type === 'text'}>
+                 <Button onClick={() => {
+                     const colorToAdd = selectedElement?.data.color || selectedElement?.data.fillColor || selectedElement?.data.background.value || background.value;
+                     addSavedColor(colorToAdd);
+                 }} size="sm">
                     <Plus className="h-4 w-4 mr-2" /> Add Current
                 </Button>
             </div>
-             <p className="text-xs text-muted-foreground">Select an element to add its color.</p>
+             <p className="text-xs text-muted-foreground">Select an element or canvas to add its color.</p>
             {savedColors.length > 0 ? (
                 <div className="grid grid-cols-5 gap-2 pt-2">
                     {savedColors.map((color, index) => (
@@ -357,7 +362,7 @@ const UploadsPanel = () => {
   };
 
 export function SidebarContent() {
-  const { addElement, elements, activeTool, setActiveTool } = useContext(CanvasContext);
+  const { addElement, elements, activeTool, setActiveTool, background } = useContext(CanvasContext);
   
   const sidebarTabs = [
     { value: 'design', icon: Palette, label: 'Design' },
