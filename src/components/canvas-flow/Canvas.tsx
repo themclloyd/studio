@@ -1,4 +1,3 @@
-
 // @/components/canvas-flow/Canvas.tsx
 'use client';
 
@@ -131,6 +130,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     width: element.width,
     height: element.height,
     transform: `rotate(${element.rotation}deg)`,
+    transformOrigin: 'center center',
     cursor: 'grab',
   };
 
@@ -146,6 +146,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     switch (element.type) {
       case 'rect':
         return <div style={{ ...contentStyle, backgroundColor: element.data.color, borderRadius: `${element.data.borderRadius || 0}px` }} />;
+      case 'circle':
+        return <div style={{ ...contentStyle, backgroundColor: element.data.color, borderRadius: '50%' }} />;
       case 'text':
         return (
             <p
@@ -166,6 +168,10 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       case 'triangle':
         return (
             <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)', backgroundColor: element.data.color}} />
+        )
+      case 'line':
+        return (
+          <div style={{ ...contentStyle, backgroundColor: element.data.color }} />
         )
       default:
         return null;

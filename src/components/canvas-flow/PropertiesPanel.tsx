@@ -1,4 +1,3 @@
-
 // @/components/canvas-flow/PropertiesPanel.tsx
 'use client';
 
@@ -25,6 +24,8 @@ export function PropertiesPanel() {
   
   const renderElementProperties = () => {
     if (!selectedElement) return null;
+
+    const hasAppearance = ['rect', 'circle', 'triangle', 'line', 'text'].includes(selectedElement.type);
 
     return (
       <div className="space-y-6">
@@ -59,7 +60,7 @@ export function PropertiesPanel() {
           </div>
         </div>
 
-        {(selectedElement.type === 'rect' || selectedElement.type === 'text' || selectedElement.type === 'triangle') && (
+        {hasAppearance && (
             <>
                 <Separator />
                 <div className="space-y-4">

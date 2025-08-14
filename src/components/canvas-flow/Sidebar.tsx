@@ -42,8 +42,8 @@ export function SidebarContent() {
             <h4 className="font-medium">Shapes</h4>
             <div className="grid grid-cols-3 gap-2">
               <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => addElement('rect', { color: '#46B5D1' })}><Square className="h-8 w-8" /> Rect</Button>
-              <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => addElement('rect', { color: '#9F5BBA', borderRadius: 100 })}><Circle className="h-8 w-8" /> Circle</Button>
-              <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => addElement('rect', { height: 5, width: 200, color: '#333333' })}><Minus className="h-8 w-8" /> Line</Button>
+              <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => addElement('circle', { color: '#9F5BBA' })}><Circle className="h-8 w-8" /> Circle</Button>
+              <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => addElement('line', { color: '#333333' })}><Minus className="h-8 w-8" /> Line</Button>
               <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => addElement('triangle', { color: '#FBBF24' })}><Triangle className="h-8 w-8" /> Triangle</Button>
             </div>
           </div>
