@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext, useState, useEffect } from 'react';
-import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode, CanvasElement, FontWeight, FontStyle } from './CanvasProvider';
+import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode, CanvasElement, FontWeight, FontStyle, TextStyle } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -191,16 +191,6 @@ const SavedColorSwatches = ({ savedColors, onSelectColor }: { savedColors: strin
     )
 }
 
-interface TextStyle {
-    name: string;
-    fontFamily: string;
-    fontSize: number;
-    fontWeight: FontWeight;
-    fontStyle: FontStyle;
-    letterSpacing: number;
-    lineHeight: number;
-}
-
 const TextStylesPanel = ({ savedStyles, onAddStyle, onRemoveStyle, onSelectStyle }: { savedStyles: TextStyle[], onAddStyle: () => void, onRemoveStyle: (index: number) => void, onSelectStyle: (style: TextStyle) => void }) => {
     const { getSelectedElement } = useContext(CanvasContext);
     const selectedElement = getSelectedElement();
@@ -274,14 +264,24 @@ export function PropertiesPanel() {
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
       if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight', 'blendMode'].includes(prop)) {
-        updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
+        updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } }, true);
       } else {
-        updateElement(selectedElement.id, { [prop]: value });
+        updateElement(selectedElement.id, { [prop]: value }, true);
+      }
+    }
+  };
+  
+  const handleUpdateThrottled = (prop: string, value: any) => {
+    if (selectedElement) {
+      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight', 'blendMode'].includes(prop)) {
+        updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } }, false);
+      } else {
+        updateElement(selectedElement.id, { [prop]: value }, false);
       }
     }
   };
 
-  const handleToggle = (prop: 'fontWeight' | 'fontStyle', value: string) => {
+  const handleToggle = (prop: 'fontWeight' | 'fontStyle') => {
     if (!selectedElement || selectedElement.type !== 'text') return;
     const currentVal = selectedElement.data[prop];
     const defaultVal = prop === 'fontWeight' ? 'normal' : 'normal';
@@ -349,7 +349,7 @@ export function PropertiesPanel() {
                   letterSpacing: style.letterSpacing,
                   lineHeight: style.lineHeight,
               }
-          })
+          }, true)
       }
   }
 
@@ -397,7 +397,7 @@ export function PropertiesPanel() {
               </div>
               <div>
                 <Label htmlFor="rotation">Rotation ({Math.round(selectedElement.rotation)}°)</Label>
-                <Slider id="rotation" min={0} max={360} step={1} value={[selectedElement.rotation]} onValueChange={([val]) => handleUpdate('rotation', val)} />
+                <Slider id="rotation" min={0} max={360} step={1} value={[selectedElement.rotation]} onValueChange={([val]) => handleUpdateThrottled('rotation', val)} onValueCommit={([val]) => handleUpdate('rotation', val)} />
               </div>
             </AccordionContent>
           </AccordionItem>
@@ -431,7 +431,7 @@ export function PropertiesPanel() {
                    {selectedElement.type === 'rect' && (
                     <div className="space-y-2 pt-4">
                       <Label htmlFor="border-radius">Border Radius ({Math.round(selectedElement.data.borderRadius || 0)})</Label>
-                      <Slider id="border-radius" min={0} max={Math.min(selectedElement.width, selectedElement.height) / 2} step={1} value={[selectedElement.data.borderRadius || 0]} onValueChange={([val]) => handleUpdate('borderRadius', val)} />
+                      <Slider id="border-radius" min={0} max={Math.min(selectedElement.width, selectedElement.height) / 2} step={1} value={[selectedElement.data.borderRadius || 0]} onValueChange={([val]) => handleUpdateThrottled('borderRadius', val)} onValueCommit={([val]) => handleUpdate('borderRadius', val)} />
                     </div>
                   )}
 
@@ -462,7 +462,7 @@ export function PropertiesPanel() {
                   </div>
                    <div>
                     <Label htmlFor="stroke-width">Width ({Math.round(selectedElement.data.strokeWidth || 0)})</Label>
-                    <Slider id="stroke-width" min={0} max={50} step={1} value={[selectedElement.data.strokeWidth || 0]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
+                    <Slider id="stroke-width" min={0} max={50} step={1} value={[selectedElement.data.strokeWidth || 0]} onValueChange={([val]) => handleUpdateThrottled('strokeWidth', val)} onValueCommit={([val]) => handleUpdate('strokeWidth', val)} />
                   </div>
               </AccordionContent>
             </AccordionItem>
@@ -514,18 +514,18 @@ export function PropertiesPanel() {
                   </div>
                    <div className="space-y-2">
                       <Label htmlFor="letter-spacing">Letter Spacing ({selectedElement.data.letterSpacing || 0}px)</Label>
-                      <Slider id="letter-spacing" min={-10} max={20} step={0.1} value={[selectedElement.data.letterSpacing || 0]} onValueChange={([val]) => handleUpdate('letterSpacing', val)} />
+                      <Slider id="letter-spacing" min={-10} max={20} step={0.1} value={[selectedElement.data.letterSpacing || 0]} onValueChange={([val]) => handleUpdateThrottled('letterSpacing', val)} onValueCommit={([val]) => handleUpdate('letterSpacing', val)} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="line-height">Line Height ({selectedElement.data.lineHeight || 1.2})</Label>
-                      <Slider id="line-height" min={0.5} max={3} step={0.1} value={[selectedElement.data.lineHeight || 1.2]} onValueChange={([val]) => handleUpdate('lineHeight', val)} />
+                      <Slider id="line-height" min={0.5} max={3} step={0.1} value={[selectedElement.data.lineHeight || 1.2]} onValueChange={([val]) => handleUpdateThrottled('lineHeight', val)} onValueCommit={([val]) => handleUpdate('lineHeight', val)} />
                     </div>
                   <div className='flex gap-2'>
                     <ToggleGroup type="multiple" value={[selectedElement.data.fontWeight || 'normal', selectedElement.data.fontStyle || 'normal']}>
-                      <ToggleGroupItem value="bold" aria-label="Toggle bold" onClick={() => handleToggle('fontWeight', 'bold')} >
+                      <ToggleGroupItem value="bold" aria-label="Toggle bold" onClick={() => handleToggle('fontWeight')} >
                         <Bold className="h-4 w-4" />
                       </ToggleGroupItem>
-                      <ToggleGroupItem value="italic" aria-label="Toggle italic" onClick={() => handleToggle('fontStyle', 'italic')} >
+                      <ToggleGroupItem value="italic" aria-label="Toggle italic" onClick={() => handleToggle('fontStyle')} >
                         <Italic className="h-4 w-4" />
                       </ToggleGroupItem>
                     </ToggleGroup>
@@ -578,7 +578,7 @@ export function PropertiesPanel() {
                     </div>
 
                    <Label htmlFor="stroke-width">Stroke Width ({Math.round(selectedElement.data.strokeWidth || 2)})</Label>
-                  <Slider id="stroke-width" min={0} max={50} step={1} value={[selectedElement.data.strokeWidth || 0]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
+                  <Slider id="stroke-width" min={0} max={50} step={1} value={[selectedElement.data.strokeWidth || 0]} onValueChange={([val]) => handleUpdateThrottled('strokeWidth', val)} onValueCommit={([val]) => handleUpdate('strokeWidth', val)}/>
                 </AccordionContent>
             </AccordionItem>
         )}

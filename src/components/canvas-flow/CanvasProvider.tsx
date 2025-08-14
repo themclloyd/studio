@@ -44,6 +44,17 @@ export interface BackgroundStyle {
   };
 }
 
+export interface TextStyle {
+    name: string;
+    fontFamily: string;
+    fontSize: number;
+    fontWeight: FontWeight;
+    fontStyle: FontStyle;
+    letterSpacing: number;
+    lineHeight: number;
+}
+
+
 export interface CanvasElement {
   id: string;
   type: ElementType;
@@ -156,12 +167,13 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     setIsMounted(true);
     // Initial history state
-    recordHistory(elements, selectedElementId, background);
+    setHistory([{ elements, selectedElementId, background }]);
+    setHistoryIndex(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
-  const recordHistory = (newElements: CanvasElement[], newSelectedId: string | null, newBackground: BackgroundStyle) => {
+  const recordHistory = useCallback((newElements: CanvasElement[], newSelectedId: string | null, newBackground: BackgroundStyle) => {
     if (isUpdatingFromHistory.current) return;
     
     const newSnapshot = { elements: newElements, selectedElementId: newSelectedId, background: newBackground };
@@ -177,7 +189,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     newHistory.push(newSnapshot);
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
-  };
+  }, [history, historyIndex]);
   
   const undo = () => {
     if (historyIndex > 0) {
@@ -188,7 +200,6 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setSelectedElementId(prevState.selectedElementId);
       setBackgroundState(prevState.background);
       setHistoryIndex(newIndex);
-      // Use a timeout or requestAnimationFrame to ensure state updates propagate before allowing new history
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
   };
@@ -280,7 +291,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       return newElements;
     });
     setSelectedElementId(newElement.id);
-  }, [canvasSize.width, canvasSize.height, background, historyIndex]);
+  }, [canvasSize.width, canvasSize.height, background, recordHistory]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
@@ -302,7 +313,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       }
       return finalElements;
     });
-  }, [background, historyIndex]);
+  }, [background, recordHistory]);
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
@@ -353,8 +364,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const deselectAll = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('aside')) return;
     if (activeTool === 'select') {
+      if (selectedElementId) {
+        recordHistory(elements, null, background);
+      }
       setSelectedElementId(null);
-      // Don't record history on deselect
       return;
     }
     
@@ -414,14 +427,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             if (drawingElementRef.current) {
                 const finalElement = drawingElementRef.current;
                 
-                // Get the current state of elements before modifying for history
-                const elementsBeforeFinalizing = elements.map(el => el.id === finalElement.id ? finalElement : el);
-
                 if (finalElement.data.points && finalElement.data.points.length < 2) {
                     // Path is too small, remove it without recording history
                     setElements(prev => prev.filter(el => el.id !== finalElement.id));
                 } else {
-                    recordHistory(elementsBeforeFinalizing, finalElement.id, background);
+                    const finalElements = elements.map(el => el.id === finalElement.id ? finalElement : el);
+                    recordHistory(finalElements, finalElement.id, background);
                     setSelectedElementId(finalElement.id);
                 }
             }
