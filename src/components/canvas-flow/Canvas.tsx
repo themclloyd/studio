@@ -26,11 +26,12 @@ const RotationHandle = ({ onMouseDown }: { onMouseDown: React.MouseEventHandler 
 );
 
 const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { selectedElementId, selectElement, updateElement, deleteElement, bringForward, sendBackward } = useContext(CanvasContext);
+  const { selectedElementId, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing } = useContext(CanvasContext);
   const isSelected = selectedElementId === element.id;
   const itemRef = useRef<HTMLDivElement>(null);
 
   const handleSelectAndDragStart = (e: React.MouseEvent) => {
+    if (isDrawing) return;
     e.stopPropagation();
     selectElement(element.id);
 
@@ -131,11 +132,11 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     width: element.width,
     height: element.height,
     transform: `rotate(${element.rotation}deg)`,
-    transformOrigin: 'center center',
   };
 
   const wrapperStyle: React.CSSProperties = {
     ...commonStyle,
+    transformOrigin: element.type === 'line' ? 'left center' : 'center center',
     outline: isSelected ? '1px solid hsl(var(--ring))' : 'none',
     outlineOffset: '2px',
     cursor: 'grab'
@@ -210,7 +211,8 @@ export function Canvas() {
   return (
     <div
       className={cn("relative bg-card shadow-lg", {
-        'cursor-crosshair': activeTool !== 'select'
+        'cursor-crosshair': activeTool === 'pen',
+        'cursor-default': activeTool !== 'pen',
       })}
       style={{
         width: `${canvasSize.width}px`,

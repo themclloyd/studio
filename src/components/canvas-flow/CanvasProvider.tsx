@@ -1,7 +1,7 @@
 // @/components/canvas-flow/CanvasProvider.tsx
 'use client';
 
-import React, { createContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useState, useCallback, ReactNode, useRef } from 'react';
 
 export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle' | 'line';
 export type ActiveTool = 'select' | 'pen';
@@ -30,7 +30,7 @@ interface CanvasContextType {
   deleteElement: (id: string) => void;
   selectedElementId: string | null;
   selectElement: (id: string) => void;
-  deselectAll: () => void;
+  deselectAll: (e: React.MouseEvent) => void;
   getSelectedElement: () => CanvasElement | null;
   canvasSize: { width: number; height: number };
   backgroundColor: string;
@@ -39,6 +39,8 @@ interface CanvasContextType {
   setActiveTool: (tool: ActiveTool) => void;
   bringForward: (id: string) => void;
   sendBackward: (id: string) => void;
+  isDrawing: boolean;
+  setIsDrawing: (isDrawing: boolean) => void;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -49,6 +51,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [canvasSize] = useState({ width: 800, height: 600 });
   const [backgroundColor, setBackgroundColor] = useState('#ffffff');
   const [activeTool, setActiveTool] = useState<ActiveTool>('select');
+  const [isDrawing, setIsDrawing] = useState(false);
+  const drawingElementRef = useRef<CanvasElement | null>(null);
 
   const addElement = useCallback((type: ElementType, data: Partial<CanvasElement['data']>) => {
     const newElement: CanvasElement = {
@@ -136,9 +140,52 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     setActiveTool('select');
   };
 
-  const deselectAll = () => {
+  const deselectAll = (e: React.MouseEvent) => {
     if (activeTool === 'select') {
       setSelectedElementId(null);
+      return;
+    }
+    
+    if(activeTool === 'pen') {
+        setIsDrawing(true);
+        const canvasRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        const startX = e.clientX - canvasRect.left;
+        const startY = e.clientY - canvasRect.top;
+
+        const newElement: CanvasElement = {
+            id: crypto.randomUUID(),
+            type: 'line',
+            x: startX,
+            y: startY,
+            width: 0,
+            height: 2,
+            rotation: 0,
+            data: { color: '#333333' }
+        };
+        drawingElementRef.current = newElement;
+        setElements(prev => [...prev, newElement]);
+
+        const handleMouseMove = (moveEvent: MouseEvent) => {
+            if (!drawingElementRef.current) return;
+            const currentX = moveEvent.clientX - canvasRect.left;
+            const currentY = moveEvent.clientY - canvasRect.top;
+            const dx = currentX - startX;
+            const dy = currentY - startY;
+            const width = Math.sqrt(dx * dx + dy * dy);
+            const rotation = Math.atan2(dy, dx) * (180 / Math.PI);
+            updateElement(drawingElementRef.current.id, { width, rotation });
+        };
+    
+        const handleMouseUp = () => {
+            setIsDrawing(false);
+            drawingElementRef.current = null;
+            setActiveTool('select');
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+        };
+    
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
     }
   }
 
@@ -162,6 +209,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     setActiveTool,
     bringForward,
     sendBackward,
+    isDrawing,
+    setIsDrawing
   };
 
   return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;
