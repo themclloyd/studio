@@ -8,7 +8,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 
 const ResizeHandle = ({ onMouseDown, className }: { onMouseDown: React.MouseEventHandler, className: string }) => (
   <div
-    className={cn("absolute w-3 h-3 bg-white border border-blue-500 rounded-full", className)}
+    className={cn("absolute w-4 h-4 bg-white border-2 border-primary rounded-full", className)}
     onMouseDown={onMouseDown}
     style={{ transform: 'translate(-50%, -50%)' }}
   />
@@ -16,9 +16,9 @@ const ResizeHandle = ({ onMouseDown, className }: { onMouseDown: React.MouseEven
 
 const RotationHandle = ({ onMouseDown }: { onMouseDown: React.MouseEventHandler }) => (
   <>
-    <div className="absolute left-1/2 -top-4 w-px h-4 bg-blue-500" style={{ transform: 'translateX(-50%)' }} />
+    <div className="absolute left-1/2 -top-5 w-px h-5 bg-primary" style={{ transform: 'translateX(-50%)' }} />
     <div
-      className="absolute left-1/2 -top-8 w-4 h-4 bg-white border border-blue-500 rounded-full cursor-alias"
+      className="absolute left-1/2 -top-10 w-5 h-5 bg-white border-2 border-primary rounded-full cursor-alias"
       onMouseDown={onMouseDown}
       style={{ transform: 'translate(-50%, -50%)' }}
     />
@@ -45,7 +45,7 @@ function pointsToSvgPath(points: { x: number; y: number }[]): string {
 
 const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler, x: number, y: number }) => (
     <div 
-        className="absolute w-3 h-3 bg-blue-500 border-2 border-white rounded-full cursor-move"
+        className="absolute w-3 h-3 bg-primary border-2 border-white rounded-full cursor-move"
         style={{ left: x, top: y, transform: 'translate(-50%, -50%)' }}
         onMouseDown={onMouseDown}
     />
@@ -53,7 +53,7 @@ const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler,
 
 
 export const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { elements, selectedElementIds, selectElement, updateElement, updateMultipleElements, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool, getSelectedElements } = useContext(CanvasContext);
+  const { selectedElementIds, selectElement, updateElement, updateMultipleElements, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool, getSelectedElements } = useContext(CanvasContext);
   const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
 
@@ -132,20 +132,18 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
       let newWidth = width;
       let newHeight = height;
-      let newX = x;
-      let newY = y;
       
       const aspectRatio = width / height;
 
       if (moveEvent.shiftKey) {
+          let delta;
           if (corner.includes('r')) {
-              newWidth += rotatedDx;
-              newHeight = newWidth / aspectRatio;
-          } else if (corner.includes('l')) {
-              newWidth -= rotatedDx;
-              newHeight = newWidth / aspectRatio;
+              delta = rotatedDx;
+          } else {
+              delta = -rotatedDx;
           }
-          // Similar logic for top/bottom if needed, but this covers corners
+          newWidth += delta;
+          newHeight = newWidth / aspectRatio;
       } else {
           if (corner.includes('r')) newWidth += rotatedDx;
           if (corner.includes('l')) newWidth -= rotatedDx;
@@ -163,17 +161,25 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       const shiftX = (dw / 2) * cos - (dh / 2) * sin;
       const shiftY = (dw / 2) * sin + (dh / 2) * cos;
 
-      newX = x + shiftX;
-      newY = y + shiftY;
+      let newX = x + shiftX;
+      let newY = y + shiftY;
 
       // Adjust position to keep the opposite corner fixed
       if (corner.includes('l')) {
-        newX += (rotatedDx * cos);
-        newY += (rotatedDx * sin);
+        newX += (rotatedDx * cos) / 2;
+        newY += (rotatedDx * sin) / 2;
+      }
+       if (corner.includes('r')) {
+        newX += (rotatedDx * cos) / 2;
+        newY += (rotatedDx * sin) / 2;
       }
       if (corner.includes('t')) {
-        newX += (-rotatedDy * sin);
-        newY += (rotatedDy * cos);
+        newX += (-rotatedDy * sin) / 2;
+        newY += (rotatedDy * cos) / 2;
+      }
+       if (corner.includes('b')) {
+        newX += (-rotatedDy * sin) / 2;
+        newY += (rotatedDy * cos) / 2;
       }
       
       finalState = { x: newX, y: newY, width: newWidth, height: newHeight };
@@ -204,8 +210,11 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     let finalRotation = initialRotation;
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-        const currentAngle = Math.atan2(moveEvent.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
-        const newRotation = initialRotation + (currentAngle - startAngle);
+        const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
+        let newRotation = initialRotation + (currentAngle - startAngle);
+        if (moveEvent.shiftKey) {
+            newRotation = Math.round(newRotation / 15) * 15;
+        }
         finalRotation = newRotation;
         updateElement(element.id, { rotation: newRotation }, false);
     };
@@ -213,7 +222,6 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const handleMouseUp = () => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
-        // Final update to record history
         updateElement(element.id, { rotation: finalRotation }, true);
     };
 
@@ -267,7 +275,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const wrapperStyle: React.CSSProperties = {
     ...commonStyle,
     transformOrigin: 'center center',
-    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--ring))' : 'none',
+    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--primary))' : 'none',
     outlineOffset: '4px',
     cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
   };
@@ -275,7 +283,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const pathWrapperStyle: React.CSSProperties = {
     ...commonStyle,
     transformOrigin: 'top left', // Paths should rotate around their top-left corner
-    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--ring))' : 'none',
+    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--primary))' : 'none',
     outlineOffset: '4px',
     cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
   };
@@ -352,7 +360,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             </p>
         );
       case 'image':
-        return <div style={{ ...contentStyle, backgroundImage: `url(${element.data.src})`, backgroundSize: 'cover', backgroundPosition: 'center' }} draggable="false" />
+        return <div style={{ ...contentStyle, backgroundImage: `url(${element.data.src})`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }} draggable="false" />
       case 'triangle':
         return (
             <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',  border: 'none' /* Handled by wrapper */ }} >

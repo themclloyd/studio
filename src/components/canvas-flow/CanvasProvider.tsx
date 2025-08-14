@@ -270,13 +270,13 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const addElement = useCallback((type: ElementType, data: Partial<CanvasElement['data']>) => {
-    const newElement: CanvasElement = {
+    const createNewElement = (width: number, height: number): CanvasElement => ({
       id: crypto.randomUUID(),
       type,
-      x: canvasSize.width / 2 - 100,
-      y: canvasSize.height / 2 - 50,
-      width: 200,
-      height: 100,
+      x: canvasSize.width / 2 - width / 2,
+      y: canvasSize.height / 2 - height / 2,
+      width,
+      height,
       rotation: 0,
       isLocked: false,
       isHidden: false,
@@ -311,37 +311,43 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         filters: defaultFilters,
         ...data,
       },
-    };
-
-    if (type === 'text') {
-      newElement.height = 40;
-    } else if (type === 'triangle' || type === 'circle') {
-      newElement.width = 150;
-      newElement.height = 150;
-    } else if (type === 'line') {
-      newElement.height = 5;
-    } else if (type === 'rect' && data.borderRadius && data.borderRadius > newElement.width/2-1) { // for circle
-        newElement.width = 150;
-        newElement.height = 150;
-    } else if (type === 'image') {
-      newElement.height = 200;
-    } else if (type === 'path' && data.path) {
-        newElement.width = 100;
-        newElement.height = 100;
-        newElement.x = canvasSize.width / 2 - 50;
-        newElement.y = canvasSize.height / 2 - 50;
-        newElement.data.fillColor = '#ffffff';
-        newElement.data.strokeColor = 'transparent';
-        newElement.data.strokeWidth = 2;
-    }
-
-
-    setElements((prev) => {
-      const newElements = [...prev, newElement];
-      recordHistory({ elements: newElements, selectedElementIds: [newElement.id] });
-      return newElements;
     });
-    setSelectedElementIds([newElement.id]);
+
+    const finalizeElement = (element: CanvasElement) => {
+      setElements((prev) => {
+        const newElements = [...prev, element];
+        recordHistory({ elements: newElements, selectedElementIds: [element.id] });
+        return newElements;
+      });
+      setSelectedElementIds([element.id]);
+    };
+    
+    if (type === 'image' && data.src) {
+        const img = new Image();
+        img.onload = () => {
+            const aspectRatio = img.naturalWidth / img.naturalHeight;
+            const width = 300;
+            const height = width / aspectRatio;
+            const newElement = createNewElement(width, height);
+            finalizeElement(newElement);
+        };
+        img.src = data.src;
+    } else {
+        let width = 200, height = 100;
+        if (type === 'text') {
+            height = 40;
+        } else if (type === 'triangle' || type === 'circle' || (type === 'rect' && data.borderRadius && data.borderRadius > 99)) {
+            width = 150;
+            height = 150;
+        } else if (type === 'line') {
+            height = 5;
+        } else if (type === 'path' && data.path) {
+            width = 100;
+            height = 100;
+        }
+        const newElement = createNewElement(width, height);
+        finalizeElement(newElement);
+    }
   }, [canvasSize.width, canvasSize.height, recordHistory]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
