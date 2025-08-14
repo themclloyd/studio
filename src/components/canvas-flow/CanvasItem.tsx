@@ -135,20 +135,18 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       
       const aspectRatio = width / height;
 
+      if (corner.includes('r')) newWidth += rotatedDx;
+      if (corner.includes('l')) newWidth -= rotatedDx;
+      if (corner.includes('b')) newHeight += rotatedDy;
+      if (corner.includes('t')) newHeight -= rotatedDy;
+      
       if (moveEvent.shiftKey) {
-          let delta;
-          if (corner.includes('r')) {
-              delta = rotatedDx;
+          const newAspectRatio = newWidth / newHeight;
+          if (newAspectRatio > aspectRatio) {
+            newHeight = newWidth / aspectRatio;
           } else {
-              delta = -rotatedDx;
+            newWidth = newHeight * aspectRatio;
           }
-          newWidth += delta;
-          newHeight = newWidth / aspectRatio;
-      } else {
-          if (corner.includes('r')) newWidth += rotatedDx;
-          if (corner.includes('l')) newWidth -= rotatedDx;
-          if (corner.includes('b')) newHeight += rotatedDy;
-          if (corner.includes('t')) newHeight -= rotatedDy;
       }
       
       if (newWidth < 10) newWidth = 10;
@@ -157,31 +155,31 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       const dw = newWidth - width;
       const dh = newHeight - height;
       
-      // Calculate position shift based on how width/height changed
+      // Calculate position shift based on how width/height changed from the center
       const shiftX = (dw / 2) * cos - (dh / 2) * sin;
       const shiftY = (dw / 2) * sin + (dh / 2) * cos;
 
       let newX = x + shiftX;
       let newY = y + shiftY;
-
+      
       // Adjust position to keep the opposite corner fixed
       if (corner.includes('l')) {
-        newX += (rotatedDx * cos) / 2;
-        newY += (rotatedDx * sin) / 2;
+        newX += ((width - newWidth)/2) * cos;
+        newY += ((width - newWidth)/2) * sin;
       }
-       if (corner.includes('r')) {
-        newX += (rotatedDx * cos) / 2;
-        newY += (rotatedDx * sin) / 2;
+      if (corner.includes('r')) {
+        newX -= ((width - newWidth)/2) * cos;
+        newY -= ((width - newWidth)/2) * sin;
       }
       if (corner.includes('t')) {
-        newX += (-rotatedDy * sin) / 2;
-        newY += (rotatedDy * cos) / 2;
+        newX -= ((height - newHeight)/2) * -sin;
+        newY -= ((height - newHeight)/2) * cos;
       }
-       if (corner.includes('b')) {
-        newX += (-rotatedDy * sin) / 2;
-        newY += (rotatedDy * cos) / 2;
+      if (corner.includes('b')) {
+        newX += ((height - newHeight)/2) * -sin;
+        newY += ((height - newHeight)/2) * cos;
       }
-      
+
       finalState = { x: newX, y: newY, width: newWidth, height: newHeight };
       updateElement(element.id, finalState, false);
     };
