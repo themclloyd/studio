@@ -1,3 +1,4 @@
+
 // @/components/canvas-flow/PropertiesPanel.tsx
 'use client';
 
@@ -99,7 +100,7 @@ export function PropertiesPanel() {
   };
 
   return (
-    <aside className="hidden lg:flex flex-col w-80 bg-card border-l p-6 overflow-y-auto">
+    <aside onMouseDown={(e) => e.stopPropagation()} className="hidden lg:flex flex-col w-80 bg-card border-l p-6 overflow-y-auto">
       {selectedElement ? (
         renderElementProperties()
       ) : (

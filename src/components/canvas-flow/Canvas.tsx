@@ -1,3 +1,4 @@
+
 // @/components/canvas-flow/Canvas.tsx
 'use client';
 
@@ -29,7 +30,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const isSelected = selectedElementId === element.id;
   const itemRef = useRef<HTMLDivElement>(null);
 
-  const handleDragStart = (e: React.MouseEvent) => {
+  const handleSelectAndDragStart = (e: React.MouseEvent) => {
     e.stopPropagation();
     selectElement(element.id);
 
@@ -172,7 +173,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   };
 
   return (
-    <div ref={itemRef} style={wrapperStyle} onMouseDown={handleDragStart}>
+    <div ref={itemRef} style={wrapperStyle} onMouseDown={handleSelectAndDragStart}>
         {renderElement()}
         {isSelected && (
           <>
@@ -198,7 +199,7 @@ export function Canvas() {
         height: `${canvasSize.height}px`,
         backgroundColor: backgroundColor,
       }}
-      onClick={deselectAll}
+      onMouseDown={deselectAll}
     >
       {elements.map((el) => (
         <CanvasItem key={el.id} element={el} />
