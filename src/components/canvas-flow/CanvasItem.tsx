@@ -53,7 +53,7 @@ const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler,
 
 
 export const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { elements, selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool, getSelectedElements } = useContext(CanvasContext);
+  const { elements, selectedElementIds, selectElement, updateElement, updateMultipleElements, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool, getSelectedElements } = useContext(CanvasContext);
   const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
 
@@ -63,7 +63,6 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     if (isDrawing || element.isLocked || activeTool === 'directSelect') return;
     e.stopPropagation();
     
-    // Only select if not already selected to avoid re-triggering on every drag start
     if (!isSelected) {
       selectElement(element.id, e.shiftKey);
     }
@@ -71,7 +70,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
     
-    // Store initial positions of all selected elements
+    // Store initial positions of all selected elements for batched updates
     const selectedElements = getSelectedElements();
     const initialPositions = selectedElements.map(el => ({ id: el.id, x: el.x, y: el.y }));
     
@@ -79,15 +78,14 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       const dx = (moveEvent.clientX - initialMouseX) / zoom;
       const dy = (moveEvent.clientY - initialMouseY) / zoom;
 
-      const updatedElements = initialPositions.map(initial => ({
+      const updatedPositions = initialPositions.map(initial => ({
         id: initial.id,
         x: initial.x + dx,
         y: initial.y + dy
       }));
 
-      updatedElements.forEach(update => {
-        updateElement(update.id, { x: update.x, y: update.y }, false);
-      });
+      // Use the new batch update function for smoother dragging
+      updateMultipleElements(updatedPositions, false);
     };
   
     const handleMouseUp = (upEvent: MouseEvent) => {
@@ -98,9 +96,13 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         const finalDy = (upEvent.clientY - initialMouseY) / zoom;
         
         if (finalDx !== 0 || finalDy !== 0) {
-            initialPositions.forEach(initial => {
-                updateElement(initial.id, { x: initial.x + finalDx, y: initial.y + finalDy }, true);
-            });
+            const finalPositions = initialPositions.map(initial => ({
+                id: initial.id,
+                x: initial.x + finalDx,
+                y: initial.y + finalDy
+            }));
+            // Final update to record history with batched data
+            updateMultipleElements(finalPositions, true);
         }
     };
   
@@ -199,9 +201,12 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
     const initialRotation = element.rotation;
 
+    let finalRotation = initialRotation;
+
     const handleMouseMove = (moveEvent: MouseEvent) => {
-        const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
+        const currentAngle = Math.atan2(moveEvent.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
         const newRotation = initialRotation + (currentAngle - startAngle);
+        finalRotation = newRotation;
         updateElement(element.id, { rotation: newRotation }, false);
     };
 
@@ -209,7 +214,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
         // Final update to record history
-        updateElement(element.id, { rotation: element.rotation }, true);
+        updateElement(element.id, { rotation: finalRotation }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -222,6 +227,8 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const initialMouseY = e.clientY;
     const originalPoints = [...element.data.points!];
     
+    let finalPoints = originalPoints;
+
     const handleMouseMove = (moveEvent: MouseEvent) => {
         const dx = (moveEvent.clientX - initialMouseX) / zoom;
         const dy = (moveEvent.clientY - initialMouseY) / zoom;
@@ -232,7 +239,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             }
             return p;
         });
-        
+        finalPoints = newPoints;
         updateElement(element.id, { data: { ...element.data, points: newPoints } }, false);
     };
 
@@ -240,7 +247,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
         // Final update to record history. This also recalculates bounding box.
-        updateElement(element.id, { data: { ...element.data, points: element.data.points } }, true);
+        updateElement(element.id, { data: { ...element.data, points: finalPoints } }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -424,5 +431,3 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     </ContextMenu>
   );
 };
-
-    

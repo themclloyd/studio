@@ -110,6 +110,7 @@ interface CanvasContextType {
   elements: CanvasElement[];
   addElement: (type: ElementType, data: Partial<CanvasElement['data']>) => void;
   updateElement: (id: string, updates: Partial<CanvasElement>, recordHistory?: boolean) => void;
+  updateMultipleElements: (updates: { id: string, x: number, y: number }[], recordHistory?: boolean) => void;
   deleteElement: (id: string) => void;
   selectedElementIds: string[];
   selectElement: (id: string, shiftKey?: boolean) => void;
@@ -373,6 +374,25 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     });
   }, [recordHistory]);
 
+  const updateMultipleElements = useCallback((updates: { id: string, x: number, y: number }[], record = true) => {
+    setElements(prev => {
+        const updatesMap = new Map(updates.map(u => [u.id, u]));
+        const updatedElements = prev.map(el => {
+            if (updatesMap.has(el.id)) {
+                const update = updatesMap.get(el.id)!;
+                return { ...el, x: update.x, y: update.y };
+            }
+            return el;
+        });
+
+        if (record) {
+            recordHistory({ elements: updatedElements });
+        }
+        return updatedElements;
+    });
+  }, [recordHistory]);
+
+
   const deleteElement = (id: string) => {
     setElements((prev) => {
       const newElements = prev.filter((el) => el.id !== id);
@@ -632,6 +652,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     elements,
     addElement,
     updateElement,
+    updateMultipleElements,
     deleteElement,
     selectedElementIds,
     selectElement,
