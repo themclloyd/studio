@@ -15,7 +15,6 @@ import { Input } from '../ui/input';
 import { searchPhotosAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
-import { renderToStaticMarkup } from 'react-dom/server';
 
 
 const LayerItem = ({ element }: { element: CanvasElement }) => {
@@ -132,21 +131,36 @@ const IconsPanel = () => {
 
         // Use React's Children API to robustly get path data
         const iconElement = <IconComponent />;
-        const paths: string[] = [];
-        React.Children.forEach(iconElement.props.children, (child) => {
-          if (React.isValidElement(child) && typeof child.type === 'string' && ['path', 'circle', 'rect', 'line', 'polygon', 'polyline'].includes(child.type)) {
-              // This is a simplified conversion. For a production app, you'd need a more robust SVG element to path 'd' converter.
-              // For now, we only support <path> elements directly.
-              if(child.type === 'path' && child.props.d) {
-                  paths.push(child.props.d);
-              }
-          }
-        });
-        
-        if (paths.length > 0) {
-            addElement('path', { path: paths.join(' ') });
+        let pathData = '';
+
+        // This is a simplified approach. Some Lucide icons might have multiple path/line/etc elements.
+        // For this implementation, we'll try to find the 'd' attribute.
+        // A more robust solution might render to a container and query the SVG elements.
+        try {
+            const tempDiv = document.createElement('div');
+            const svgString = renderToStaticMarkup(<svg>{iconElement.props.children}</svg>);
+            tempDiv.innerHTML = svgString;
+            const pathElement = tempDiv.querySelector('path');
+            if (pathElement) {
+                pathData = pathElement.getAttribute('d') || '';
+            }
+        } catch (e) {
+            console.error("Could not parse icon:", e);
+        }
+
+        if (pathData) {
+             addElement('path', { 
+                path: pathData, 
+                fillColor: '#ffffff', 
+                strokeWidth: 0,
+                background: {type: 'solid', value: 'transparent'}
+            });
         }
     };
+    
+    // A fallback for server-side rendering or environments without a DOM
+    const renderToStaticMarkup = require('react-dom/server').renderToStaticMarkup;
+
 
     return (
         <div className='p-4 mt-0 space-y-4'>

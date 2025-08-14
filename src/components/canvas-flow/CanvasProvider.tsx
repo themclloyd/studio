@@ -280,7 +280,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       return newElements;
     });
     setSelectedElementId(newElement.id);
-  }, [canvasSize.width, canvasSize.height, background]);
+  }, [canvasSize.width, canvasSize.height, background, historyIndex]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
@@ -413,12 +413,16 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             setIsDrawing(false);
             if (drawingElementRef.current) {
                 const finalElement = drawingElementRef.current;
-                const finalElements = elements.map(el => el.id === finalElement.id ? finalElement : el);
+                
+                // Get the current state of elements before modifying for history
+                const elementsBeforeFinalizing = elements.map(el => el.id === finalElement.id ? finalElement : el);
+
                 if (finalElement.data.points && finalElement.data.points.length < 2) {
                     // Path is too small, remove it without recording history
                     setElements(prev => prev.filter(el => el.id !== finalElement.id));
                 } else {
-                    recordHistory(finalElements, finalElement.id, background);
+                    recordHistory(elementsBeforeFinalizing, finalElement.id, background);
+                    setSelectedElementId(finalElement.id);
                 }
             }
             drawingElementRef.current = null;
@@ -461,7 +465,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   };
   
   if (!isMounted) {
-    return <div style={{width: `${canvasSize.width}px`, height: `${canvasSize.height}px`}} className="relative bg-muted/40" />;
+    return null;
   }
 
   return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;

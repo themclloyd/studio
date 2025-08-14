@@ -277,7 +277,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
               d={element.data.path || pointsToSvgPath(element.data.points!)}
               fill={element.data.fillColor || 'transparent'}
               stroke={element.data.strokeColor}
-              strokeWidth={(element.data.strokeWidth || 0) / 10} // scale stroke for 24x24 viewbox
+              strokeWidth={element.data.path ? (element.data.strokeWidth || 0) / 10 : element.data.strokeWidth} // scale stroke for icons
             />
           </svg>
         );
