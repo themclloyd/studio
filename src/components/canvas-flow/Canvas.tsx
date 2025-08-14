@@ -100,8 +100,6 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
         let newWidth = width;
         let newHeight = height;
-        let newX = x;
-        let newY = y;
         
         if (corner.includes('r')) newWidth += rotatedDx;
         if (corner.includes('l')) newWidth -= rotatedDx;
@@ -113,37 +111,12 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         
         const dw = newWidth - width;
         const dh = newHeight - height;
-        const dx_center = (dw/2) * cos - (dh/2) * sin;
-        const dy_center = (dw/2) * sin + (dh/2) * cos;
         
-        if (corner.includes('t')) {
-            newX -= dh * sin;
-            newY += dh * cos;
-        }
-        if (corner.includes('l')) {
-            newX -= dw * cos;
-            newY -= dw * sin;
-        }
-        
-        const center_x_old = x + width/2;
-        const center_y_old = y + height/2;
-        const center_x_new = newX + newWidth/2;
-        const center_y_new = newY + newHeight/2;
-        
-        const dcx = center_x_new - center_x_old;
-        const dcy = center_y_new - center_y_old;
+        const newX = x - (dw/2 * cos - dh/2 * sin);
+        const newY = y - (dw/2 * sin + dh/2 * cos);
 
-        newX = x + dcx - (dcx*cos - dcy*sin) + ((dw/2)*cos - (dh/2)*sin - dw/2) ;
-        newY = y + dcy - (dcx*sin + dcy*cos) + ((dw/2)*sin + (dh/2)*cos - dh/2) ;
-
-
-        lastRecordedState = { x: x + dcx, y: y + dcy, width: newWidth, height: newHeight };
-        updateElement(element.id, {
-            width: newWidth,
-            height: newHeight,
-            x: x - (newWidth - width)/2,
-            y: y - (newHeight - height)/2,
-        }, false);
+        lastRecordedState = { x: newX, y: newY, width: newWidth, height: newHeight };
+        updateElement(element.id, lastRecordedState, false);
     };
 
     const handleMouseUp = () => {
@@ -209,6 +182,14 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     if (bg.type === 'image') {
       return { backgroundImage: `url(${bg.value})`, backgroundSize: 'cover', backgroundPosition: 'center' };
     }
+    if (bg.type === 'gradient' && bg.gradient) {
+      const { type, angle, colors } = bg.gradient;
+      const colorStops = colors.map((c: any) => `${c.color} ${c.stop}%`).join(', ');
+      if (type === 'radial') {
+        return { background: `radial-gradient(circle, ${colorStops})` };
+      }
+      return { background: `linear-gradient(${angle}deg, ${colorStops})` };
+    }
     return { background: bg.value };
   };
 
@@ -257,6 +238,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
                     width: '100%',
                     height: '100%',
                     clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
+                    ...getBackgroundStyle(element.data.background),
                     borderStyle: element.data.strokeStyle,
                     borderWidth: `${strokeWidth}px`,
                     borderColor: element.data.strokeColor,
@@ -265,7 +247,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         )
       case 'line':
         return (
-          <div style={{ ...contentStyle }} />
+          <div style={{ ...contentStyle, backgroundColor: element.data.strokeColor }} />
         )
       case 'path':
         if (!element.data.points) return null;
@@ -322,6 +304,14 @@ export function Canvas() {
     if (background.type === 'image') {
       return { backgroundImage: `url(${background.value})`, backgroundSize: 'cover', backgroundPosition: 'center' };
     }
+    if (background.type === 'gradient' && background.gradient) {
+      const { type, angle, colors } = background.gradient;
+      const colorStops = colors.map(c => `${c.color} ${c.stop}%`).join(', ');
+      if (type === 'radial') {
+        return { background: `radial-gradient(circle, ${colorStops})` };
+      }
+      return { background: `linear-gradient(${angle}deg, ${colorStops})` };
+    }
     return { background: background.value };
   };
 
@@ -346,5 +336,3 @@ export function Canvas() {
     </div>
   );
 }
-
-    
