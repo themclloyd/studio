@@ -147,6 +147,7 @@ interface CanvasContextType {
   zoomOut: () => void;
   createMask: () => void;
   removeMask: () => void;
+  duplicateElement: (id: string) => void;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -244,7 +245,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     setHistoryIndex(newHistory.length - 1);
   }, [history, historyIndex]);
   
-  const undo = () => {
+  const undo = useCallback(() => {
     if (historyIndex > 0) {
       isUpdatingFromHistory.current = true;
       const newIndex = historyIndex - 1;
@@ -256,9 +257,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
-  };
+  }, [historyIndex, history]);
   
-  const redo = () => {
+  const redo = useCallback(() => {
     if (historyIndex < history.length - 1) {
       isUpdatingFromHistory.current = true;
       const newIndex = historyIndex + 1;
@@ -270,7 +271,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       setHistoryIndex(newIndex);
       requestAnimationFrame(() => { isUpdatingFromHistory.current = false; });
     }
-  };
+  }, [historyIndex, history]);
 
   const addElement = useCallback((type: ElementType, data: Partial<CanvasElement['data']>) => {
     const createNewElement = (width: number, height: number): CanvasElement => ({
@@ -578,6 +579,25 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     return elements.filter(el => selectedElementIds.includes(el.id));
   }, [elements, selectedElementIds]);
 
+  const duplicateElement = (id: string) => {
+    const elementToDuplicate = elements.find(el => el.id === id);
+    if (!elementToDuplicate) return;
+
+    const newElement = {
+      ...elementToDuplicate,
+      id: crypto.randomUUID(),
+      x: elementToDuplicate.x + 10,
+      y: elementToDuplicate.y + 10,
+    };
+
+    setElements(prev => {
+        const newElements = [...prev, newElement];
+        recordHistory({ elements: newElements, selectedElementIds: [newElement.id] });
+        return newElements;
+    });
+    setSelectedElementIds([newElement.id]);
+  }
+
   const toggleLayerProperty = (id: string, property: 'isHidden' | 'isLocked') => {
     setElements(prev => {
         const newElements = prev.map(el => {
@@ -682,14 +702,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     const selectedElements = getSelectedElements();
     if (selectedElements.length !== 2) return;
 
-    // Find the intended mask (shape/text) and the element to be masked (image)
-    // We assume one is an image and the other is the mask shape.
     const imageElement = selectedElements.find(el => el.type === 'image');
     const maskShape = selectedElements.find(el => el.type !== 'image');
 
     if (imageElement && maskShape) {
         updateElement(imageElement.id, { maskedBy: maskShape.id }, true);
-        selectElement(imageElement.id); // Deselect the mask shape
+        selectElement(imageElement.id);
     }
   }
 
@@ -701,6 +719,48 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         }
     })
   }
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't trigger shortcuts if user is typing in an input
+      if ((e.target as HTMLElement).tagName.toLowerCase() === 'input') {
+        return;
+      }
+      
+      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+      const isCtrlOrCmd = isMac ? e.metaKey : e.ctrlKey;
+
+      switch (e.key) {
+        case 'Backspace':
+        case 'Delete':
+          selectedElementIds.forEach(id => deleteElement(id));
+          break;
+        case 'z':
+          if (isCtrlOrCmd) {
+            if (e.shiftKey) {
+              redo();
+            } else {
+              undo();
+            }
+          }
+          break;
+        case 'd':
+            if (isCtrlOrCmd) {
+                e.preventDefault();
+                selectedElementIds.forEach(id => duplicateElement(id));
+            }
+            break;
+        default:
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedElementIds, deleteElement, undo, redo, duplicateElement]);
+
 
   const value = {
     elements,
@@ -741,7 +801,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     zoomIn,
     zoomOut,
     createMask,
-    removeMask
+    removeMask,
+    duplicateElement,
   };
   
   if (!isMounted) {
