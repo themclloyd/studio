@@ -125,6 +125,8 @@ interface CanvasContextType {
   setActiveTool: (tool: ActiveTool) => void;
   bringForward: (id: string) => void;
   sendBackward: (id: string) => void;
+  bringToFront: (id: string) => void;
+  sendToBack: (id: string) => void;
   isDrawing: boolean;
   setIsDrawing: (isDrawing: boolean) => void;
   undo: () => void;
@@ -435,7 +437,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     recordHistory({ canvasSize: size });
   }
 
-  const reorderElement = (id: string, direction: 'forward' | 'backward') => {
+  const reorderElement = useCallback((id: string, direction: 'forward' | 'backward') => {
     setElements(prev => {
       const index = prev.findIndex(el => el.id === id);
       if (index === -1) return prev;
@@ -455,10 +457,34 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       recordHistory({ elements: newElements });
       return newElements;
     });
-  }
+  }, [recordHistory]);
 
-  const bringForward = (id: string) => reorderElement(id, 'forward');
-  const sendBackward = (id: string) => reorderElement(id, 'backward');
+  const bringForward = useCallback((id: string) => reorderElement(id, 'forward'), [reorderElement]);
+  const sendBackward = useCallback((id: string) => reorderElement(id, 'backward'), [reorderElement]);
+  
+  const bringToFront = useCallback((id: string) => {
+     setElements(prev => {
+        const index = prev.findIndex(el => el.id === id);
+        if (index === -1 || index === prev.length -1) return prev;
+        const newElements = [...prev];
+        const [element] = newElements.splice(index, 1);
+        newElements.push(element);
+        recordHistory({ elements: newElements });
+        return newElements;
+     });
+  }, [recordHistory]);
+  
+  const sendToBack = useCallback((id: string) => {
+    setElements(prev => {
+        const index = prev.findIndex(el => el.id === id);
+        if (index <= 0) return prev;
+        const newElements = [...prev];
+        const [element] = newElements.splice(index, 1);
+        newElements.unshift(element);
+        recordHistory({ elements: newElements });
+        return newElements;
+    });
+  }, [recordHistory]);
   
   const selectElement = (id: string, shiftKey = false) => {
     setSelectedElementIds(prev => {
@@ -579,7 +605,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     return elements.filter(el => selectedElementIds.includes(el.id));
   }, [elements, selectedElementIds]);
 
-  const duplicateElement = (id: string) => {
+  const duplicateElement = useCallback((id: string) => {
     const elementToDuplicate = elements.find(el => el.id === id);
     if (!elementToDuplicate) return;
 
@@ -596,7 +622,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         return newElements;
     });
     setSelectedElementIds([newElement.id]);
-  }
+  }, [elements, recordHistory]);
 
   const toggleLayerProperty = (id: string, property: 'isHidden' | 'isLocked') => {
     setElements(prev => {
@@ -612,7 +638,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   }
 
   const toggleLayerVisibility = (id: string) => toggleLayerProperty(id, 'isHidden');
-  const toggleLayerLock = (id: string) => toggleLayerProperty(id, 'isLocked');
+  const toggleLayerLock = useCallback((id: string) => toggleLayerProperty(id, 'isLocked'), []);
   
   const reorderLayers = (draggedId: string, targetId: string) => {
     setElements(prev => {
@@ -723,31 +749,53 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't trigger shortcuts if user is typing in an input
-      if ((e.target as HTMLElement).tagName.toLowerCase() === 'input') {
+      if ((e.target as HTMLElement).tagName.toLowerCase() === 'input' || (e.target as HTMLElement).tagName.toLowerCase() === 'textarea') {
         return;
       }
       
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const isCtrlOrCmd = isMac ? e.metaKey : e.ctrlKey;
 
-      switch (e.key) {
-        case 'Backspace':
-        case 'Delete':
+      if (e.key === 'Backspace' || e.key === 'Delete') {
           selectedElementIds.forEach(id => deleteElement(id));
-          break;
+          return;
+      }
+
+      if (!isCtrlOrCmd) return;
+
+      switch (e.key) {
         case 'z':
-          if (isCtrlOrCmd) {
             if (e.shiftKey) {
               redo();
             } else {
               undo();
             }
-          }
-          break;
+            e.preventDefault();
+            break;
         case 'd':
-            if (isCtrlOrCmd) {
+            e.preventDefault();
+            selectedElementIds.forEach(id => duplicateElement(id));
+            break;
+        case ']':
+             e.preventDefault();
+            if (e.shiftKey) {
+                selectedElementIds.forEach(id => bringToFront(id));
+            } else {
+                selectedElementIds.forEach(id => bringForward(id));
+            }
+            break;
+        case '[':
+            e.preventDefault();
+            if (e.shiftKey) {
+                selectedElementIds.forEach(id => sendToBack(id));
+            } else {
+                selectedElementIds.forEach(id => sendBackward(id));
+            }
+            break;
+        case 'l':
+            if(e.shiftKey){
                 e.preventDefault();
-                selectedElementIds.forEach(id => duplicateElement(id));
+                selectedElementIds.forEach(id => toggleLayerLock(id));
             }
             break;
         default:
@@ -759,7 +807,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [selectedElementIds, deleteElement, undo, redo, duplicateElement]);
+  }, [selectedElementIds, deleteElement, undo, redo, duplicateElement, bringForward, sendBackward, bringToFront, sendToBack, toggleLayerLock]);
 
 
   const value = {
@@ -780,6 +828,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     setActiveTool,
     bringForward,
     sendBackward,
+    bringToFront,
+    sendToBack,
     isDrawing,
     setIsDrawing,
     undo,
