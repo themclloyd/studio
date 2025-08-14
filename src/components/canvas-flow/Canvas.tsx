@@ -84,7 +84,6 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const startX = e.clientX;
     const startY = e.clientY;
     const { x, y, width, height, rotation } = element;
-
     const rad = (rotation * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -92,47 +91,53 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     let lastRecordedState = { x, y, width, height };
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-        let dx = moveEvent.clientX - startX;
-        let dy = moveEvent.clientY - startY;
+      let dx = moveEvent.clientX - startX;
+      let dy = moveEvent.clientY - startY;
 
-        const rotatedDx = dx * cos + dy * sin;
-        const rotatedDy = -dx * sin + dy * cos;
+      // Rotate mouse deltas to align with element's coordinate system
+      const rotatedDx = dx * cos + dy * sin;
+      const rotatedDy = -dx * sin + dy * cos;
 
-        let newWidth = width;
-        let newHeight = height;
-        let newX = x;
-        let newY = y;
-        
-        if (corner.includes('r')) newWidth += rotatedDx;
-        if (corner.includes('l')) newWidth -= rotatedDx;
-        if (corner.includes('b')) newHeight += rotatedDy;
-        if (corner.includes('t')) newHeight -= rotatedDy;
+      let newWidth = width;
+      let newHeight = height;
 
-        if (newWidth < 10) newWidth = 10;
-        if (newHeight < 10) newHeight = 10;
-        
-        // Adjust position to keep the center fix
-        const center_x = x + width / 2;
-        const center_y = y + height / 2;
-        const delta_w_half = (newWidth - width) / 2;
-        const delta_h_half = (newHeight - height) / 2;
+      if (corner.includes('r')) newWidth += rotatedDx;
+      if (corner.includes('l')) newWidth -= rotatedDx;
+      if (corner.includes('b')) newHeight += rotatedDy;
+      if (corner.includes('t')) newHeight -= rotatedDy;
 
-        const cornerDx = (corner.includes('l') ? -delta_w_half : delta_w_half);
-        const cornerDy = (corner.includes('t') ? -delta_h_half : delta_h_half);
-        
-        newX = center_x + (cornerDx * cos - cornerDy * sin) - newWidth / 2;
-        newY = center_y + (cornerDx * sin + cornerDy * cos) - newHeight / 2;
+      if (newWidth < 10) newWidth = 10;
+      if (newHeight < 10) newHeight = 10;
+
+      // Calculate the change in width and height
+      const dw = newWidth - width;
+      const dh = newHeight - height;
+
+      // Adjust position to keep the center fixed relative to the resize corner
+      const newX =
+        x -
+        ((dw / 2) * cos) +
+        ((dh / 2) * sin) +
+        (corner.includes('l') ? rotatedDx * cos : 0) -
+        (corner.includes('t') ? rotatedDy * sin : 0);
+
+      const newY =
+        y -
+        ((dw / 2) * sin) -
+        ((dh / 2) * cos) +
+        (corner.includes('l') ? rotatedDx * sin : 0) +
+        (corner.includes('t') ? rotatedDy * cos : 0);
 
 
-        lastRecordedState = { x: newX, y: newY, width: newWidth, height: newHeight };
-        updateElement(element.id, lastRecordedState, false);
+      lastRecordedState = { x: newX, y: newY, width: newWidth, height: newHeight };
+      updateElement(element.id, lastRecordedState, false);
     };
 
     const handleMouseUp = () => {
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
-        // Final update to record history
-        updateElement(element.id, lastRecordedState, true);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      // Final update to record history
+      updateElement(element.id, lastRecordedState, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -262,19 +267,17 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
           <div style={{ ...contentStyle, backgroundColor: element.data.strokeColor }} />
         )
       case 'path':
-        if (!element.data.points) return null;
+        if (!element.data.path && !element.data.points) return null;
         return (
           <svg
-            viewBox={`0 0 ${element.width} ${element.height}`}
+            viewBox={element.data.path ? "0 0 24 24" : `0 0 ${element.width} ${element.height}`}
             style={{ width: '100%', height: '100%', overflow: 'visible', position: 'absolute', left: 0, top: 0 }}
           >
             <path
-              d={pointsToSvgPath(element.data.points)}
+              d={element.data.path || pointsToSvgPath(element.data.points!)}
               fill={element.data.fillColor || 'transparent'}
-              stroke={element.data.color}
-              strokeWidth={element.data.strokeWidth || 2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              stroke={element.data.strokeColor}
+              strokeWidth={(element.data.strokeWidth || 0) / 10} // scale stroke for 24x24 viewbox
             />
           </svg>
         );

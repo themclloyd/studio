@@ -166,7 +166,7 @@ export function PropertiesPanel() {
   const renderElementProperties = () => {
     if (!selectedElement) return null;
 
-    const hasAppearance = ['rect', 'circle', 'triangle', 'image', 'text'].includes(selectedElement.type);
+    const hasAppearance = ['rect', 'circle', 'triangle', 'image', 'text', 'path'].includes(selectedElement.type);
     const hasTextProperties = selectedElement.type === 'text';
     const hasPathProperties = selectedElement.type === 'path';
     const hasLineProperties = selectedElement.type === 'line';
@@ -231,7 +231,7 @@ export function PropertiesPanel() {
                   </div>
                   <Separator />
 
-                  {selectedElement.type !== 'text' && (
+                  {selectedElement.type !== 'text' && selectedElement.type !== 'path' && (
                     <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
                   )}
                    {selectedElement.type === 'rect' && (
@@ -340,21 +340,40 @@ export function PropertiesPanel() {
                 <AccordionTrigger className='px-6'>Path</AccordionTrigger>
                 <AccordionContent className="px-6 space-y-4">
                     <div>
-                        <Label htmlFor="color">Stroke Color</Label>
+                        <Label htmlFor="fillColor">Fill Color</Label>
                         <div className="flex items-center gap-2">
-                          <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
-                          <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
+                          <Input id="fillColor" className="p-1 h-8" type="color" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} />
+                          <Input type="text" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} className="h-8" />
                         </div>
                     </div>
-                  <div>
-                    <Label htmlFor="fillColor">Fill Color</Label>
-                    <div className="flex items-center gap-2">
-                      <Input id="fillColor" className="p-1 h-8" type="color" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} />
-                      <Input type="text" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} className="h-8" />
+                    <Separator />
+                    <h4 className="font-medium">Stroke</h4>
+
+                     <div className='grid grid-cols-2 gap-4'>
+                        <div>
+                        <Label htmlFor="strokeColor">Color</Label>
+                        <div className="flex items-center gap-2">
+                            <Input id="strokeColor" className="p-1 h-8" type="color" value={selectedElement.data.strokeColor} onChange={(e) => handleUpdate('strokeColor', e.target.value)} />
+                            <Input type="text" value={selectedElement.data.strokeColor} onChange={(e) => handleUpdate('strokeColor', e.target.value)} className="h-8" />
+                        </div>
+                        </div>
+                        <div>
+                            <Label htmlFor="stroke-style">Style</Label>
+                            <Select value={selectedElement.data.strokeStyle || 'solid'} onValueChange={(val: StrokeStyle) => handleUpdate('strokeStyle', val)}>
+                            <SelectTrigger id="stroke-style">
+                                <SelectValue placeholder="Select style" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="solid">Solid</SelectItem>
+                                <SelectItem value="dashed">Dashed</SelectItem>
+                                <SelectItem value="dotted">Dotted</SelectItem>
+                            </SelectContent>
+                            </Select>
+                        </div>
                     </div>
-                  </div>
+
                    <Label htmlFor="stroke-width">Stroke Width ({Math.round(selectedElement.data.strokeWidth || 2)})</Label>
-                  <Slider id="stroke-width" min={1} max={50} step={1} value={[selectedElement.data.strokeWidth || 2]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
+                  <Slider id="stroke-width" min={0} max={50} step={1} value={[selectedElement.data.strokeWidth || 0]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
                 </AccordionContent>
             </AccordionItem>
         )}

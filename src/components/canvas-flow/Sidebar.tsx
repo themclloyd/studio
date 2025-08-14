@@ -1,8 +1,9 @@
 // @/components/canvas-flow/Sidebar.tsx
 'use client';
 
-import { useContext, useState, useEffect } from 'react';
-import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2 } from 'lucide-react';
+import { useContext, useState, useEffect, useMemo } from 'react';
+import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star } from 'lucide-react';
+import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -28,7 +29,9 @@ const LayerItem = ({ element }: { element: CanvasElement }) => {
             case 'triangle': return <Triangle className="h-4 w-4" />;
             case 'text': return <TypeIcon className="h-4 w-4" />;
             case 'image': return <ImageIcon className="h-4 w-4" />;
-            case 'path': return <Spline className="h-4 w-4" />;
+            case 'path': 
+                if (element.data.path) return <Star className="h-4 w-4" />
+                return <Spline className="h-4 w-4" />;
             default: return <Shapes className="h-4 w-4" />;
         }
     }
@@ -111,12 +114,69 @@ const PhotosPanel = () => {
     )
 }
 
+const IconsPanel = () => {
+    const { addElement } = useContext(CanvasContext);
+    const [searchTerm, setSearchTerm] = useState('');
+
+    const iconNames = useMemo(() => Object.keys(LucideIcons).filter(name => name.match(/^[A-Z]/)), []);
+
+    const filteredIcons = useMemo(() => {
+        if (!searchTerm) return iconNames;
+        return iconNames.filter(name => name.toLowerCase().includes(searchTerm.toLowerCase()));
+    }, [searchTerm, iconNames]);
+
+    const addIconToCanvas = (iconName: string) => {
+        const IconComponent = (LucideIcons as any)[iconName];
+        if (!IconComponent || !IconComponent.displayName) return;
+        
+        // This is a bit of a hack to get the SVG path data from lucide-react components
+        const iconNode = (LucideIcons as any)[iconName].render();
+        const path = iconNode.props.children.map((child: any) => child.props.d).join(' ');
+
+        addElement('path', { path });
+    };
+
+    return (
+        <div className='p-4 mt-0 space-y-4'>
+            <div className="flex w-full items-center space-x-2">
+                <Input 
+                    type="text" 
+                    placeholder="Search for icons..." 
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="flex-1"
+                />
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+                {filteredIcons.slice(0, 100).map((iconName) => {
+                    const IconComponent = (LucideIcons as any)[iconName];
+                    return (
+                        <TooltipProvider key={iconName}>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-12 w-full border" onClick={() => addIconToCanvas(iconName)}>
+                                        <IconComponent />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom">
+                                    <p>{iconName}</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    )
+                })}
+            </div>
+        </div>
+    )
+}
+
 
 export function SidebarContent() {
   const { addElement, elements, activeTool, setActiveTool } = useContext(CanvasContext);
   
   const sidebarTabs = [
     { value: 'elements', icon: Shapes, label: 'Elements' },
+    { value: 'icons', icon: Star, label: 'Icons' },
     { value: 'layers', icon: Layers, label: 'Layers' },
     { value: 'text', icon: TypeIcon, label: 'Text' },
     { value: 'photos', icon: ImageIcon, label: 'Photos' },
@@ -127,7 +187,7 @@ export function SidebarContent() {
     <Tabs defaultValue="elements" className="flex flex-col h-full w-full">
       <div className="p-2 border-b">
         <TooltipProvider>
-          <TabsList className="grid w-full grid-cols-5 h-auto bg-transparent p-0 gap-1">
+          <TabsList className="grid w-full grid-cols-6 h-auto bg-transparent p-0 gap-1">
             {sidebarTabs.map(tab => (
               <Tooltip key={tab.value}>
                 <TooltipTrigger asChild>
@@ -169,6 +229,9 @@ export function SidebarContent() {
                 </div>
             </div>
           </div>
+        </TabsContent>
+        <TabsContent value="icons" className="p-0 mt-0">
+            <IconsPanel />
         </TabsContent>
         <TabsContent value="layers" className="p-4 mt-0">
             <div className="space-y-1">

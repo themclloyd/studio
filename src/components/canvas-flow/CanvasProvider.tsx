@@ -65,6 +65,7 @@ export interface CanvasElement {
     src?: string;
     borderRadius?: number;
     points?: { x: number; y: number }[];
+    path?: string; // For icons and complex shapes
     strokeWidth?: number;
     strokeColor?: string;
     strokeStyle?: StrokeStyle;
@@ -220,7 +221,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
           } 
         },
         color: '#ffffff',
-        fillColor: 'transparent',
+        fillColor: '#ffffff', // Default fill for paths/icons
+        strokeColor: 'transparent', // Default stroke for paths/icons
+        strokeWidth: 0,
         fontSize: 24,
         fontFamily: 'Inter',
         fontWeight: 'normal',
@@ -228,8 +231,6 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         textAlign: 'left',
         text: 'Hello World',
         borderRadius: 0,
-        strokeWidth: 0,
-        strokeColor: '#ffffff',
         strokeStyle: 'solid',
         letterSpacing: 0,
         lineHeight: 1.2,
@@ -253,7 +254,14 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       newElement.height = 200;
       newElement.data.background.type = 'image';
       newElement.data.background.value = data.src || '';
+    } else if (type === 'path' && data.path) {
+        newElement.width = 100;
+        newElement.height = 100;
+        newElement.x = canvasSize.width / 2 - 50;
+        newElement.y = canvasSize.height / 2 - 50;
+        newElement.data.background.value = 'transparent';
     }
+
 
     setElements((prev) => {
       const newElements = [...prev, newElement];
