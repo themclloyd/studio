@@ -77,7 +77,7 @@ export interface CanvasElement {
   isHidden?: boolean;
   maskedBy: string | null;
   data: {
-    background: BackgroundStyle;
+    background?: BackgroundStyle;
     text?: string;
     fontSize?: number;
     fontFamily?: string;
@@ -228,7 +228,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const recordHistory = useCallback((newState: Partial<HistoryState>) => {
     if (isUpdatingFromHistory.current) return;
     
-    const currentState = history[historyIndex];
+    const currentState = history[historyIndex] || { elements: [], selectedElementIds: [], background: defaultBackground, canvasSize: {width: 800, height: 600} };
     const newSnapshot: HistoryState = {
       elements: newState.elements ?? currentState.elements,
       selectedElementIds: newState.selectedElementIds !== undefined ? newState.selectedElementIds : currentState.selectedElementIds,
@@ -330,7 +330,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         const img = new Image();
         img.onload = () => {
             const aspectRatio = img.naturalWidth / img.naturalHeight;
-            const width = 300;
+            let width = 300;
+            if (width > canvasSize.width * 0.8) {
+              width = canvasSize.width * 0.8;
+            }
             const height = width / aspectRatio;
             const newElement = createNewElement(width, height);
             finalizeElement(newElement);
@@ -340,7 +343,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         let width = 200, height = 100;
         if (type === 'text') {
             height = 40;
-        } else if (type === 'triangle' || type === 'circle' || (type === 'rect' && data.borderRadius && data.borderRadius > 99)) {
+        } else if (type === 'triangle' || type === 'circle') {
             width = 150;
             height = 150;
         } else if (type === 'line') {
@@ -356,6 +359,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
+      let finalElements = prev;
       const updatedElements = prev.map((el) => {
         if (el.id === id) {
           const newElement = { ...el, ...updates };
@@ -366,8 +370,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
           // If path points are updated, recalculate bounding box
           if (record && newElement.type === 'path' && newElement.data.points) {
               const { minX, minY, width, height } = getBoundingBox(newElement.data.points);
-              newElement.x = newElement.x + minX;
-              newElement.y = newElement.y + minY;
+              newElement.x = el.x + minX;
+              newElement.y = el.y + minY;
               newElement.width = width;
               newElement.height = height;
               newElement.data.points = newElement.data.points.map(p => ({ x: p.x - minX, y: p.y - minY }));
@@ -376,11 +380,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         }
         return el;
       });
+      finalElements = updatedElements;
       
       if (record) {
-        recordHistory({ elements: updatedElements });
+        recordHistory({ elements: finalElements });
       }
-      return updatedElements;
+      return finalElements;
     });
   }, [recordHistory]);
 
@@ -405,8 +410,16 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const deleteElement = (id: string) => {
     setElements((prev) => {
       const newElements = prev.filter((el) => el.id !== id && el.maskedBy !== id);
-      recordHistory({ elements: newElements, selectedElementIds: [] });
-      return newElements;
+      // also unmask any element that was masked by this element
+      const unmaskedElements = newElements.map(el => {
+        if (el.maskedBy === id) {
+            return {...el, maskedBy: null};
+        }
+        return el;
+      });
+
+      recordHistory({ elements: unmaskedElements, selectedElementIds: [] });
+      return unmaskedElements;
     });
     setSelectedElementIds([]);
   }
@@ -447,17 +460,12 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const sendBackward = (id: string) => reorderElement(id, 'backward');
   
   const selectElement = (id: string, shiftKey = false) => {
-    if (shiftKey) {
-        setSelectedElementIds(prev => {
-            if (prev.includes(id)) {
-                return prev.filter(i => i !== id);
-            } else {
-                return [...prev, id];
-            }
-        });
-    } else {
-        setSelectedElementIds([id]);
-    }
+    setSelectedElementIds(prev => {
+        const newSelection = shiftKey ? (prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]) : [id];
+        recordHistory({selectedElementIds: newSelection});
+        return newSelection;
+    });
+    
     // Don't switch tool if we are in direct select mode
     if (activeTool !== 'directSelect') {
         setActiveTool('select');
@@ -466,6 +474,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   const deselectAll = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('aside')) return;
+    if (e.target !== e.currentTarget) return;
+
     if (activeTool === 'select' || activeTool === 'directSelect') {
       if (selectedElementIds.length > 0) {
         setSelectedElementIds([]);
@@ -495,6 +505,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
               fillColor: 'transparent',
               strokeColor: '#ffffff',
               strokeWidth: 4,
+              strokeStyle: 'solid',
               points: [{x: 0, y: 0}]
             }
         };
@@ -519,34 +530,43 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         };
     
         const handleMouseUp = () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
             setIsDrawing(false);
+
             if (drawingElementRef.current) {
                 const finalElement = drawingElementRef.current;
                 
                 if (finalElement.data.points && finalElement.data.points.length < 2) {
                     setElements(prev => prev.filter(el => el.id !== finalElement.id));
                 } else {
-                    const { minX, minY, width, height } = getBoundingBox(finalElement.data.points!);
-                    const finalUpdatedElement = {
-                        ...finalElement,
-                        x: startX + minX,
-                        y: startY + minY,
-                        width,
-                        height,
-                        data: {
-                            ...finalElement.data,
-                            points: finalElement.data.points!.map(p => ({ x: p.x - minX, y: p.y - minY }))
-                        }
-                    };
-                    setElements(prev => prev.map(el => el.id === finalElement.id ? finalUpdatedElement : el));
-                    recordHistory({ elements: elements.map(el => el.id === finalUpdatedElement.id ? finalUpdatedElement : el), selectedElementIds: [finalUpdatedElement.id] });
-                    setSelectedElementIds([finalUpdatedElement.id]);
+                    setElements(prev => {
+                        const finalElements = prev.map(el => {
+                             if (el.id === finalElement.id) {
+                                const { minX, minY, width, height } = getBoundingBox(finalElement.data.points!);
+                                return {
+                                    ...finalElement,
+                                    x: startX + minX,
+                                    y: startY + minY,
+                                    width,
+                                    height,
+                                    data: {
+                                        ...finalElement.data,
+                                        points: finalElement.data.points!.map(p => ({ x: p.x - minX, y: p.y - minY }))
+                                    }
+                                }
+                             }
+                             return el;
+                        });
+                        const finalSelection = [finalElement.id];
+                        recordHistory({ elements: finalElements, selectedElementIds: finalSelection });
+                        setSelectedElementIds(finalSelection);
+                        return finalElements;
+                    });
                 }
             }
             drawingElementRef.current = null;
             setActiveTool('select');
-            window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', handleMouseUp);
         };
     
         window.addEventListener('mousemove', handleMouseMove);
@@ -662,11 +682,14 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     const selectedElements = getSelectedElements();
     if (selectedElements.length !== 2) return;
 
+    // Find the intended mask (shape/text) and the element to be masked (image)
+    // We assume one is an image and the other is the mask shape.
     const imageElement = selectedElements.find(el => el.type === 'image');
     const maskShape = selectedElements.find(el => el.type !== 'image');
 
     if (imageElement && maskShape) {
         updateElement(imageElement.id, { maskedBy: maskShape.id }, true);
+        selectElement(imageElement.id); // Deselect the mask shape
     }
   }
 
