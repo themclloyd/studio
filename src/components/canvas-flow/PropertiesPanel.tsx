@@ -14,7 +14,7 @@ export function PropertiesPanel() {
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['color', 'fontSize', 'text'].includes(prop)) {
+      if (['color', 'fontSize', 'text', 'borderRadius'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
@@ -58,7 +58,7 @@ export function PropertiesPanel() {
           </div>
         </div>
 
-        {(selectedElement.type === 'rect' || selectedElement.type === 'text') && (
+        {(selectedElement.type === 'rect' || selectedElement.type === 'text' || selectedElement.type === 'triangle') && (
             <>
                 <Separator />
                 <div className="space-y-4">
@@ -74,6 +74,13 @@ export function PropertiesPanel() {
             </>
         )}
         
+        {selectedElement.type === 'rect' && (
+          <div className="space-y-2">
+            <Label htmlFor="border-radius">Border Radius ({Math.round(selectedElement.data.borderRadius || 0)})</Label>
+            <Slider id="border-radius" min={0} max={Math.min(selectedElement.width, selectedElement.height) / 2} step={1} value={[selectedElement.data.borderRadius || 0]} onValueChange={([val]) => handleUpdate('borderRadius', val)} />
+          </div>
+        )}
+
         {selectedElement.type === 'text' && (
           <div className="space-y-4">
             <h4 className="font-medium">Text</h4>

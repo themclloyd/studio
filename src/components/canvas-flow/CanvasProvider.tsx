@@ -3,7 +3,7 @@
 
 import React, { createContext, useState, useCallback, ReactNode } from 'react';
 
-export type ElementType = 'text' | 'rect' | 'circle' | 'image';
+export type ElementType = 'text' | 'rect' | 'circle' | 'image' | 'triangle';
 
 export interface CanvasElement {
   id: string;
@@ -18,6 +18,7 @@ export interface CanvasElement {
     fontSize?: number;
     color?: string;
     src?: string;
+    borderRadius?: number;
   };
 }
 
@@ -55,11 +56,16 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         color: '#9F5BBA',
         fontSize: 24,
         text: 'Hello World',
+        borderRadius: 0,
         ...data,
       },
     };
     if (type === 'text') {
       newElement.height = 40;
+    }
+     if (type === 'triangle') {
+      newElement.width = 150;
+      newElement.height = 150;
     }
     setElements((prev) => [...prev, newElement]);
     setSelectedElementId(newElement.id);
