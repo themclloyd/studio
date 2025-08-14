@@ -1,8 +1,8 @@
 // @/components/canvas-flow/ColorPaletteSuggester.tsx
 'use client';
 
-import { useContext, useEffect } from 'react';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useContext, useEffect, useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,7 +37,7 @@ function SubmitButton() {
 }
 
 export function ColorPaletteSuggester() {
-  const [state, formAction] = useFormState(suggestColorPaletteAction, initialState);
+  const [state, formAction] = useActionState(suggestColorPaletteAction, initialState);
   const { toast } = useToast();
   const { updateElement, getSelectedElement, setBackground } = useContext(CanvasContext);
 
