@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Sidebar.tsx
 'use client';
 
-import { useContext, useState } from 'react';
+import { useContext, useState, useEffect } from 'react';
 import { LayoutTemplate, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -56,23 +56,31 @@ const PhotosPanel = () => {
         e?.preventDefault();
         if (!searchTerm) return;
         setLoading(true);
-        const result = await searchPhotosAction(searchTerm);
-        setLoading(false);
-        if (result.message === 'success') {
-            setImages(result.images);
-        } else {
+        try {
+            const result = await searchPhotosAction(searchTerm);
+            if (result.message === 'success') {
+                setImages(result.images);
+            } else {
+                toast({
+                    title: 'Error searching photos',
+                    description: result.message,
+                    variant: 'destructive',
+                })
+            }
+        } catch (error) {
             toast({
                 title: 'Error searching photos',
-                description: result.message,
+                description: 'An unexpected error occurred.',
                 variant: 'destructive',
             })
         }
+        setLoading(false);
     }
 
-    // Initial search
-    useState(() => {
+    useEffect(() => {
         handleSearch();
-    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     return (
         <div className='p-4 mt-0 space-y-4'>
@@ -91,7 +99,7 @@ const PhotosPanel = () => {
             <div className="grid grid-cols-2 gap-2">
                 {images.map((img) => (
                     <button key={img.id} className="w-full overflow-hidden rounded-md border border-border group" onClick={() => addElement('image', { src: img.urls.regular})}>
-                        <Image src={img.urls.small} alt={img.alt_description || 'Unsplash Photo'} width={150} height={100} className="object-cover w-full h-full transition-transform group-hover:scale-105" />
+                        <Image src={img.urls.small} alt={img.alt_description || 'Unsplash Photo'} width={150} height={100} className="object-cover w-full h-full transition-transform group-hover:scale-105" data-ai-hint={img.alt_description} />
                     </button>
                 ))}
             </div>
