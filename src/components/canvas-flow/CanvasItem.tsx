@@ -60,10 +60,16 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   if (element.isHidden) return null;
 
   const handleSelectAndDragStart = (e: React.MouseEvent) => {
-    if (isDrawing || element.isLocked || activeTool === 'directSelect') return;
+    if (isDrawing || element.isLocked) return;
+    
+    const target = e.target as HTMLElement;
+
+    if (activeTool === 'directSelect' && !target.classList.contains('cursor-move')) {
+      return;
+    }
+
     e.stopPropagation();
     
-    // This logic ensures that shift-clicking an unselected item adds it to the selection before dragging
     if (!isSelected) {
       selectElement(element.id, e.shiftKey);
     }
@@ -71,11 +77,14 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
     
-    // We get the selected elements *after* the potential selection change above
     const selectedElements = getSelectedElements();
     const initialPositions = selectedElements.map(el => ({ id: el.id, x: el.x, y: el.y }));
     
     let finalPositions = [...initialPositions];
+
+    if (itemRef.current) {
+        itemRef.current.style.cursor = 'grabbing';
+    }
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = (moveEvent.clientX - initialMouseX) / zoom;
@@ -95,6 +104,10 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
         
+        if (itemRef.current) {
+            itemRef.current.style.cursor = 'grab';
+        }
+
         const hasMoved = finalPositions.some((final, index) => {
           const initial = initialPositions[index];
           return final.x !== initial.x || final.y !== initial.y;
@@ -114,7 +127,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     e.stopPropagation();
     
     const selectedElements = getSelectedElements();
-    if (selectedElements.length !== 1) return; // For now, resize only one element
+    if (selectedElements.length !== 1) return;
     const initialElement = selectedElements[0];
 
     const rad = (initialElement.rotation * Math.PI) / 180;
@@ -265,7 +278,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     transformOrigin: 'center center',
     outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--primary))' : 'none',
     outlineOffset: '4px',
-    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
+    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'select' ? 'grab' : 'default'),
   };
   
   const pathWrapperStyle: React.CSSProperties = {
@@ -273,7 +286,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     transformOrigin: 'top left', // Paths should rotate around their top-left corner
     outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--primary))' : 'none',
     outlineOffset: '4px',
-    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
+    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'select' ? 'grab' : 'default'),
   };
 
   const getBackgroundStyle = (bg: any) => {
@@ -420,8 +433,8 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
           style={element.type === 'path' ? pathWrapperStyle : wrapperStyle} 
           onMouseDown={handleSelectAndDragStart} 
           onClick={(e) => { 
+            e.stopPropagation();
             if (activeTool === 'select' || activeTool === 'directSelect') { 
-              e.stopPropagation(); 
               selectElement(element.id, e.shiftKey)
             }
           }}
@@ -456,3 +469,5 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     </ContextMenu>
   );
 };
+
+    
