@@ -1,0 +1,391 @@
+// @/components/canvas-flow/CanvasItem.tsx
+'use client';
+
+import React, { useContext, useRef } from 'react';
+import { CanvasContext, CanvasElement } from './CanvasProvider';
+import { cn } from '@/lib/utils';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
+
+const ResizeHandle = ({ onMouseDown, className }: { onMouseDown: React.MouseEventHandler, className: string }) => (
+  <div
+    className={cn("absolute w-3 h-3 bg-white border border-blue-500 rounded-full", className)}
+    onMouseDown={onMouseDown}
+    style={{ transform: 'translate(-50%, -50%)' }}
+  />
+);
+
+const RotationHandle = ({ onMouseDown }: { onMouseDown: React.MouseEventHandler }) => (
+  <>
+    <div className="absolute left-1/2 -top-4 w-px h-4 bg-blue-500" style={{ transform: 'translateX(-50%)' }} />
+    <div
+      className="absolute left-1/2 -top-8 w-4 h-4 bg-white border border-blue-500 rounded-full cursor-alias"
+      onMouseDown={onMouseDown}
+      style={{ transform: 'translate(-50%, -50%)' }}
+    />
+  </>
+);
+
+// Helper function to create a smooth SVG path from points
+function pointsToSvgPath(points: { x: number; y: number }[]): string {
+    if (points.length < 2) {
+      return '';
+    }
+  
+    let path = `M ${points[0].x} ${points[0].y}`;
+  
+    for (let i = 0; i < points.length - 1; i++) {
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const midPoint = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      path += ` Q ${p1.x},${p1.y} ${midPoint.x},${midPoint.y}`;
+    }
+    path += ` L ${points[points.length - 1].x} ${points[points.length - 1].y}`;
+    return path;
+}
+
+const PathNode = ({ onMouseDown, x, y }: { onMouseDown: React.MouseEventHandler, x: number, y: number }) => (
+    <div 
+        className="absolute w-3 h-3 bg-blue-500 border-2 border-white rounded-full cursor-move"
+        style={{ left: x, top: y, transform: 'translate(-50%, -50%)' }}
+        onMouseDown={onMouseDown}
+    />
+);
+
+
+const CanvasItem = ({ element }: { element: CanvasElement }) => {
+  const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing, zoom, activeTool } = useContext(CanvasContext);
+  const isSelected = selectedElementIds.includes(element.id);
+  const itemRef = useRef<HTMLDivElement>(null);
+
+  if (element.isHidden) return null;
+
+  const handleSelectAndDragStart = (e: React.MouseEvent) => {
+    if (isDrawing || element.isLocked || activeTool === 'directSelect') return;
+    e.stopPropagation();
+    if (!isSelected) {
+      selectElement(element.id, e.shiftKey);
+    }
+
+    const initialMouseX = e.clientX;
+    const initialMouseY = e.clientY;
+    const { x: initialElementX, y: initialElementY } = element;
+    
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const dx = (moveEvent.clientX - initialMouseX) / zoom;
+      const dy = (moveEvent.clientY - initialMouseY) / zoom;
+      updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
+    };
+
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      const finalDx = (window.event as MouseEvent).clientX - initialMouseX;
+      const finalDy = (window.event as MouseEvent).clientY - initialMouseY;
+      // Final update to record history if the element actually moved
+      if (finalDx !== 0 || finalDy !== 0) {
+        updateElement(element.id, { x: initialElementX + finalDx / zoom, y: initialElementY + finalDy / zoom }, true);
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
+  
+  const handleResizeStart = (e: React.MouseEvent, corner: 'tl' | 'tr' | 'bl' | 'br') => {
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const { x, y, width, height, rotation } = element;
+    const rad = (rotation * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      let dx = (moveEvent.clientX - startX) / zoom;
+      let dy = (moveEvent.clientY - startY) / zoom;
+
+      const rotatedDx = dx * cos + dy * sin;
+      const rotatedDy = -dx * sin + dy * cos;
+
+      let newWidth = width;
+      let newHeight = height;
+      let newX = x;
+      let newY = y;
+
+      const aspect = width / height;
+
+      if (corner.includes('r')) {
+        newWidth = width + rotatedDx;
+      }
+      if (corner.includes('l')) {
+        newWidth = width - rotatedDx;
+      }
+      if (corner.includes('b')) {
+        newHeight = height + rotatedDy;
+      }
+      if (corner.includes('t')) {
+        newHeight = height - rotatedDy;
+      }
+
+      if (e.shiftKey) {
+        const newW = newWidth;
+        const newH = newHeight;
+        if (newW/newH > aspect) {
+            newWidth = newHeight * aspect;
+        } else {
+            newHeight = newWidth / aspect;
+        }
+      }
+
+      if (newWidth < 10) newWidth = 10;
+      if (newHeight < 10) newHeight = 10;
+
+      const dw = newWidth - width;
+      const dh = newHeight - height;
+
+      if (corner.includes('l')) {
+          newX -= (newWidth - width) * cos;
+          newY -= (newWidth - width) * sin;
+      }
+      if (corner.includes('t')) {
+          newX += (newHeight - height) * sin;
+          newY -= (newHeight - height) * cos;
+      }
+
+      newX += dw/2 * cos;
+      newY += dw/2 * sin;
+      newX -= dh/2 * sin;
+      newY += dh/2 * cos;
+      
+      updateElement(element.id, { x: newX, y: newY, width: newWidth, height: newHeight }, false);
+    };
+
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      // Final update to record history
+      updateElement(element.id, { x: element.x, y: element.y, width: element.width, height: element.height }, true);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
+  
+  const handleRotateStart = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!itemRef.current) return;
+    
+    const box = itemRef.current.getBoundingClientRect();
+    const centerX = box.left + box.width / 2;
+    const centerY = box.top + box.height / 2;
+    const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+    const initialRotation = element.rotation;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+        const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
+        const newRotation = initialRotation + (currentAngle - startAngle);
+        updateElement(element.id, { rotation: newRotation }, false);
+    };
+
+    const handleMouseUp = () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+        // Final update to record history
+        updateElement(element.id, { rotation: element.rotation }, true);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
+
+  const handleNodeDragStart = (e: React.MouseEvent, index: number) => {
+    e.stopPropagation();
+    const initialMouseX = e.clientX;
+    const initialMouseY = e.clientY;
+    const originalPoints = [...element.data.points!];
+    
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+        const dx = (moveEvent.clientX - initialMouseX) / zoom;
+        const dy = (moveEvent.clientY - initialMouseY) / zoom;
+
+        const newPoints = originalPoints.map((p, i) => {
+            if (i === index) {
+                return { x: p.x + dx, y: p.y + dy };
+            }
+            return p;
+        });
+        
+        updateElement(element.id, { data: { ...element.data, points: newPoints } }, false);
+    };
+
+    const handleMouseUp = () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+        // Final update to record history. This also recalculates bounding box.
+        updateElement(element.id, { data: { ...element.data, points: element.data.points } }, true);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
+  
+  const commonStyle: React.CSSProperties = {
+    position: 'absolute',
+    left: element.x,
+    top: element.y,
+    width: element.width,
+    height: element.height,
+    transform: `rotate(${element.rotation}deg)`,
+    mixBlendMode: element.data.blendMode,
+  };
+
+  const wrapperStyle: React.CSSProperties = {
+    ...commonStyle,
+    transformOrigin: 'center center',
+    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--ring))' : 'none',
+    outlineOffset: '4px',
+    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
+  };
+  
+  const pathWrapperStyle: React.CSSProperties = {
+    ...commonStyle,
+    transformOrigin: 'top left', // Paths should rotate around their top-left corner
+    outline: isSelected && activeTool !== 'directSelect' ? '2px solid hsl(var(--ring))' : 'none',
+    outlineOffset: '4px',
+    cursor: element.isLocked ? 'not-allowed' : (activeTool === 'directSelect' ? 'default' : 'grab'),
+  };
+
+  const getBackgroundStyle = (bg: any) => {
+    if (!bg) return {};
+    if (bg.type === 'image') {
+      return { backgroundImage: `url(${bg.value})`, backgroundSize: 'cover', backgroundPosition: 'center' };
+    }
+    if (bg.type === 'gradient' && bg.gradient) {
+      const { type, angle, colors } = bg.gradient;
+      const colorStops = colors.map((c: any) => `${c.color} ${c.stop}%`).join(', ');
+      if (type === 'radial') {
+        return { background: `radial-gradient(circle, ${colorStops})` };
+      }
+      return { background: `linear-gradient(${angle}deg, ${colorStops})` };
+    }
+    return { background: bg.value };
+  };
+
+  const renderElement = () => {
+    const strokeWidth = element.data.strokeWidth || 0;
+    const contentStyle: React.CSSProperties = { 
+        width: '100%', 
+        height: '100%', 
+        ...getBackgroundStyle(element.data.background),
+        borderStyle: element.data.strokeStyle,
+        borderWidth: `${strokeWidth}px`,
+        borderColor: element.data.strokeColor,
+    };
+
+    switch (element.type) {
+      case 'rect':
+        return <div style={{ ...contentStyle, borderRadius: `${element.data.borderRadius || 0}px` }} />;
+      case 'circle':
+        return <div style={{ ...contentStyle, borderRadius: '50%' }} />;
+      case 'text':
+        return (
+            <p
+              style={{
+                width: '100%',
+                height: '100%',
+                color: element.data.color,
+                fontFamily: element.data.fontFamily,
+                fontSize: `${element.data.fontSize}px`,
+                fontWeight: element.data.fontWeight,
+                fontStyle: element.data.fontStyle,
+                textAlign: element.data.textAlign,
+                letterSpacing: `${element.data.letterSpacing || 0}px`,
+                lineHeight: element.data.lineHeight || 1.2,
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                WebkitTextStroke: `${strokeWidth}px ${element.data.strokeColor}`,
+              }}
+            >
+              {element.data.text}
+            </p>
+        );
+      case 'image':
+        return <div style={{ ...contentStyle, backgroundImage: `url(${element.data.src})`, backgroundSize: 'cover', backgroundPosition: 'center' }} draggable="false" />
+      case 'triangle':
+        return (
+            <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',  border: 'none' /* Handled by wrapper */ }} >
+                 <div style={{
+                    width: '100%',
+                    height: '100%',
+                    clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
+                    ...getBackgroundStyle(element.data.background),
+                    borderStyle: element.data.strokeStyle,
+                    borderWidth: `${strokeWidth}px`,
+                    borderColor: element.data.strokeColor,
+                 }}/>
+            </div>
+        )
+      case 'line':
+        return (
+          <div style={{ ...contentStyle, backgroundColor: element.data.strokeColor }} />
+        )
+      case 'path':
+        if (!element.data.path && !element.data.points) return null;
+        return (
+          <svg
+            viewBox={element.data.path ? "0 0 24 24" : `0 0 ${element.width} ${element.height}`}
+            style={{ width: '100%', height: '100%', overflow: 'visible' }}
+            preserveAspectRatio="none"
+          >
+            <path
+              d={element.data.path || pointsToSvgPath(element.data.points!)}
+              fill={element.data.fillColor || 'transparent'}
+              stroke={element.data.strokeColor}
+              strokeWidth={element.data.strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        );
+      default:
+        return null;
+    }
+  };
+  
+  const showResizeAndRotateHandles = isSelected && !element.isLocked && activeTool === 'select';
+  const showPathNodes = isSelected && !element.isLocked && element.type === 'path' && element.data.points && activeTool === 'directSelect';
+
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div ref={itemRef} style={element.type === 'path' ? pathWrapperStyle : wrapperStyle} onMouseDown={handleSelectAndDragStart} onClick={(e) => { e.stopPropagation(); selectElement(element.id, e.shiftKey)}}>
+            {renderElement()}
+            {showResizeAndRotateHandles && (
+              <>
+                <RotationHandle onMouseDown={handleRotateStart}/>
+                <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
+                <ResizeHandle className="top-0 right-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'tr')} />
+                <ResizeHandle className="bottom-0 left-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'bl')} />
+                <ResizeHandle className="bottom-0 right-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
+              </>
+            )}
+             {showPathNodes && element.data.points?.map((point, index) => (
+                <PathNode 
+                    key={index} 
+                    x={point.x} 
+                    y={point.y} 
+                    onMouseDown={(e) => handleNodeDragStart(e, index)}
+                />
+            ))}
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent onFocusOutside={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
+        <ContextMenuItem onClick={() => bringForward(element.id)}>Bring Forward</ContextMenuItem>
+        <ContextMenuItem onClick={() => sendBackward(element.id)}>Send Backward</ContextMenuItem>
+        <ContextMenuItem className="text-red-500" onClick={() => deleteElement(element.id)}>Delete</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+};

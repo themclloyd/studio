@@ -321,23 +321,31 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
     setElements((prev) => {
-      let finalElements: CanvasElement[] = [];
       const updatedElements = prev.map((el) => {
         if (el.id === id) {
-          const updatedEl = { ...el, ...updates };
-          if(updates.data) {
-            updatedEl.data = { ...el.data, ...updates.data };
+          const newElement = { ...el, ...updates };
+          if (updates.data) {
+            newElement.data = { ...el.data, ...updates.data };
           }
-          return updatedEl;
+
+          // If path points are updated, recalculate bounding box
+          if (record && newElement.type === 'path' && newElement.data.points) {
+              const { minX, minY, width, height } = getBoundingBox(newElement.data.points);
+              newElement.x = newElement.x + minX;
+              newElement.y = newElement.y + minY;
+              newElement.width = width;
+              newElement.height = height;
+              newElement.data.points = newElement.data.points.map(p => ({ x: p.x - minX, y: p.y - minY }));
+          }
+          return newElement;
         }
         return el;
       });
-      finalElements = updatedElements;
       
       if (record) {
-        recordHistory({ elements: finalElements });
+        recordHistory({ elements: updatedElements });
       }
-      return finalElements;
+      return updatedElements;
     });
   }, [recordHistory]);
 
@@ -407,9 +415,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     if ((e.target as HTMLElement).closest('aside')) return;
     if (activeTool === 'select' || activeTool === 'directSelect') {
       if (selectedElementIds.length > 0) {
+        setSelectedElementIds([]);
         recordHistory({ selectedElementIds: [] });
       }
-      setSelectedElementIds([]);
       return;
     }
     
@@ -446,18 +454,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             const currentY = (moveEvent.clientY - canvasRect.top) / zoom;
             
             const newPoints = [...(drawingElementRef.current.data.points || []), { x: currentX - startX, y: currentY - startY }];
-            const { minX, minY, width, height } = getBoundingBox(newPoints);
             
             const updatedElement: CanvasElement = {
                 ...drawingElementRef.current,
-                x: startX + minX,
-                y: startY + minY,
-                width,
-                height,
-                data: {
-                    ...drawingElementRef.current.data,
-                    points: newPoints.map(p => ({ x: p.x - minX, y: p.y - minY }))
-                }
+                data: { ...drawingElementRef.current.data, points: newPoints }
             };
             drawingElementRef.current = updatedElement;
             
@@ -468,13 +468,25 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             setIsDrawing(false);
             if (drawingElementRef.current) {
                 const finalElement = drawingElementRef.current;
-                setElements(prev => prev.map(el => el.id === finalElement.id ? finalElement : el));
-
+                
                 if (finalElement.data.points && finalElement.data.points.length < 2) {
                     setElements(prev => prev.filter(el => el.id !== finalElement.id));
                 } else {
-                    recordHistory({ elements: elements.map(el => el.id === finalElement.id ? finalElement : el), selectedElementIds: [finalElement.id] });
-                    setSelectedElementIds([finalElement.id]);
+                    const { minX, minY, width, height } = getBoundingBox(finalElement.data.points!);
+                    const finalUpdatedElement = {
+                        ...finalElement,
+                        x: startX + minX,
+                        y: startY + minY,
+                        width,
+                        height,
+                        data: {
+                            ...finalElement.data,
+                            points: finalElement.data.points!.map(p => ({ x: p.x - minX, y: p.y - minY }))
+                        }
+                    };
+                    setElements(prev => prev.map(el => el.id === finalElement.id ? finalUpdatedElement : el));
+                    recordHistory({ elements: elements.map(el => el.id === finalUpdatedElement.id ? finalUpdatedElement : el), selectedElementIds: [finalUpdatedElement.id] });
+                    setSelectedElementIds([finalUpdatedElement.id]);
                 }
             }
             drawingElementRef.current = null;
