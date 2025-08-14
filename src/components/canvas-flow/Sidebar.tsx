@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Save } from 'lucide-react';
+import { Palette, Shapes, Type as TypeIcon, Image as ImageIcon, Upload, Square, Circle, Minus, Triangle, PenTool, Layers, Spline, Search, Loader2, Star, Plus, Trash2, X, Save, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -19,8 +19,24 @@ import { useDropzone } from 'react-dropzone';
 
 
 const LayerItem = ({ element }: { element: CanvasElement }) => {
-    const { selectedElementId, selectElement } = useContext(CanvasContext);
-    const isSelected = selectedElementId === element.id;
+    const { selectedElementIds, selectElement, toggleLayerVisibility, toggleLayerLock, reorderLayers } = useContext(CanvasContext);
+    const isSelected = selectedElementIds.includes(element.id);
+
+    const handleDragStart = (e: React.DragEvent) => {
+        e.dataTransfer.setData("text/plain", element.id);
+        e.dataTransfer.effectAllowed = "move";
+    }
+
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        const draggedId = e.dataTransfer.getData("text/plain");
+        reorderLayers(draggedId, element.id);
+    }
+    
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+    }
 
     const getIcon = () => {
         switch(element.type) {
@@ -38,15 +54,32 @@ const LayerItem = ({ element }: { element: CanvasElement }) => {
     }
 
     return (
-        <button 
-            className={cn("w-full text-left px-2 py-1.5 text-sm flex items-center gap-2 rounded-md", 
-                isSelected ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
+        <div 
+            draggable
+            onDragStart={handleDragStart}
+            onDrop={handleDrop}
+            onDragOver={handleDragOver}
+            className={cn("w-full text-left px-2 py-1.5 text-sm flex items-center gap-2 rounded-md group", 
+                isSelected ? 'bg-primary text-primary-foreground' : 'hover:bg-accent',
+                element.isHidden && "opacity-50"
             )}
-            onClick={() => selectElement(element.id)}
         >
-            {getIcon()}
-            <span className="truncate flex-1">{element.type}</span>
-        </button>
+            <button 
+                className="flex items-center gap-2 flex-1"
+                onClick={(e) => selectElement(element.id, e.shiftKey)}
+            >
+                {getIcon()}
+                <span className="truncate flex-1">{element.type}</span>
+            </button>
+            <div className="flex items-center gap-1">
+                 <button onClick={() => toggleLayerLock(element.id)} className="p-1 rounded hover:bg-white/10">
+                    {element.isLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5 opacity-50 group-hover:opacity-100" />}
+                </button>
+                <button onClick={() => toggleLayerVisibility(element.id)} className="p-1 rounded hover:bg-white/10">
+                    {element.isHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5 opacity-50 group-hover:opacity-100" />}
+                </button>
+            </div>
+        </div>
     )
 }
 
@@ -203,19 +236,21 @@ const IconsPanel = () => {
 }
 
 const ColorStylesPanel = () => {
-    const { savedColors, addSavedColor, removeSavedColor, getSelectedElement, updateElement, setBackground } = useContext(CanvasContext);
-    const selectedElement = getSelectedElement();
+    const { savedColors, addSavedColor, removeSavedColor, getSelectedElements, updateElement, setBackground, background } = useContext(CanvasContext);
+    const selectedElements = getSelectedElements();
 
     const handleSelectColor = (color: string) => {
-         if (selectedElement) {
-            if (selectedElement.type === 'text') {
-                updateElement(selectedElement.id, { data: { color } }, true);
-            } else if (selectedElement.type === 'path') {
-                updateElement(selectedElement.id, { data: { fillColor: color } }, true);
-            } else {
-                const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
-                updateElement(selectedElement.id, { data: { background: newBackground } }, true);
-            }
+         if (selectedElements.length > 0) {
+            selectedElements.forEach(selectedElement => {
+                if (selectedElement.type === 'text') {
+                    updateElement(selectedElement.id, { data: { color } }, true);
+                } else if (selectedElement.type === 'path') {
+                    updateElement(selectedElement.id, { data: { fillColor: color } }, true);
+                } else {
+                    const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
+                    updateElement(selectedElement.id, { data: { background: newBackground } }, true);
+                }
+            })
          } else {
              setBackground({type: 'solid', value: color, gradient: {angle: 90, colors: [{color, stop:0}, {color:'#000000', stop:100}]}});
          }
@@ -226,6 +261,7 @@ const ColorStylesPanel = () => {
             <div className="flex justify-between items-center">
                 <h4 className="font-medium">Color Styles</h4>
                  <Button onClick={() => {
+                     const selectedElement = selectedElements[0];
                      const colorToAdd = selectedElement?.data.color || selectedElement?.data.fillColor || selectedElement?.data.background.value || background.value;
                      addSavedColor(colorToAdd);
                  }} size="sm">
@@ -257,14 +293,14 @@ const ColorStylesPanel = () => {
 
 
 const TextStylesPanel = () => {
-    const { savedTextStyles, addTextStyle, removeTextStyle, applyTextStyle, getSelectedElement } = useContext(CanvasContext);
-    const selectedElement = getSelectedElement();
+    const { savedTextStyles, addTextStyle, removeTextStyle, applyTextStyle, getSelectedElements } = useContext(CanvasContext);
+    const selectedElements = getSelectedElements();
     
     return (
         <div className="space-y-2 p-4">
             <div className="flex justify-between items-center">
                 <h4 className="font-medium">Text Styles</h4>
-                 <Button onClick={addTextStyle} size="sm" disabled={!selectedElement || selectedElement.type !== 'text'}>
+                 <Button onClick={addTextStyle} size="sm" disabled={!selectedElements.some(el => el.type === 'text')}>
                     <Plus className="h-4 w-4 mr-2" /> Add Style
                 </Button>
             </div>

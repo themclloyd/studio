@@ -159,8 +159,9 @@ const SavedColorSwatches = ({ onSelectColor }: { onSelectColor: (color: string) 
 }
 
 export function PropertiesPanel() {
-  const { getSelectedElement, updateElement, background, setBackground, deleteElement } = useContext(CanvasContext);
-  const selectedElement = getSelectedElement();
+  const { getSelectedElements, updateElement, background, setBackground, deleteElement } = useContext(CanvasContext);
+  const selectedElements = getSelectedElements();
+  const selectedElement = selectedElements.length === 1 ? selectedElements[0] : null;
   
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
@@ -450,8 +451,14 @@ export function PropertiesPanel() {
 
   return (
     <aside onMouseDown={(e) => e.stopPropagation()} className="hidden lg:flex flex-col w-80 bg-background border-l overflow-y-auto">
-      {selectedElement ? (
-        renderElementProperties()
+      {selectedElements.length > 0 ? (
+          selectedElements.length === 1 ? renderElementProperties() : (
+            <div className='p-6'>
+                <h3 className="text-lg font-semibold">Multiple Items Selected</h3>
+                <p className='text-sm text-muted-foreground'>{selectedElements.length} items</p>
+                {/* Add Grouping/Ungrouping buttons here in the future */}
+            </div>
+          )
       ) : (
         <div className='p-6 space-y-6'>
             <div>

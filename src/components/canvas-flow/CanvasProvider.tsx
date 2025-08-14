@@ -63,6 +63,8 @@ export interface CanvasElement {
   width: number;
   height: number;
   rotation: number;
+  isLocked?: boolean;
+  isHidden?: boolean;
   data: {
     background: BackgroundStyle;
     text?: string;
@@ -88,7 +90,7 @@ export interface CanvasElement {
 
 interface HistoryState {
   elements: CanvasElement[];
-  selectedElementId: string | null;
+  selectedElementIds: string[];
   background: BackgroundStyle;
   savedColors: string[];
   savedTextStyles: TextStyle[];
@@ -99,10 +101,10 @@ interface CanvasContextType {
   addElement: (type: ElementType, data: Partial<CanvasElement['data']>) => void;
   updateElement: (id: string, updates: Partial<CanvasElement>, recordHistory?: boolean) => void;
   deleteElement: (id: string) => void;
-  selectedElementId: string | null;
-  selectElement: (id: string) => void;
+  selectedElementIds: string[];
+  selectElement: (id: string, shiftKey?: boolean) => void;
   deselectAll: (e: React.MouseEvent) => void;
-  getSelectedElement: () => CanvasElement | null;
+  getSelectedElements: () => CanvasElement[];
   canvasSize: { width: number; height: number };
   background: BackgroundStyle;
   setBackground: (bg: BackgroundStyle) => void;
@@ -123,6 +125,9 @@ interface CanvasContextType {
   addTextStyle: () => void;
   removeTextStyle: (index: number) => void;
   applyTextStyle: (style: TextStyle) => void;
+  toggleLayerVisibility: (id: string) => void;
+  toggleLayerLock: (id: string) => void;
+  reorderLayers: (draggedId: string, targetId: string) => void;
 }
 
 export const CanvasContext = createContext<CanvasContextType>({} as CanvasContextType);
@@ -161,7 +166,7 @@ const defaultBackground: BackgroundStyle = {
 
 export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [elements, setElements] = useState<CanvasElement[]>([]);
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedElementIds, setSelectedElementIds] = useState<string[]>([]);
   const [canvasSize] = useState({ width: 800, height: 600 });
   const [background, setBackgroundState] = useState<BackgroundStyle>(defaultBackground);
   const [activeTool, setActiveTool] = useState<ActiveTool>('select');
@@ -183,7 +188,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     setIsMounted(true);
     // Initial history state
-    setHistory([{ elements, selectedElementId, background, savedColors, savedTextStyles }]);
+    setHistory([{ elements, selectedElementIds, background, savedColors, savedTextStyles }]);
     setHistoryIndex(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -194,7 +199,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     const currentState = history[historyIndex];
     const newSnapshot: HistoryState = {
       elements: newState.elements ?? currentState.elements,
-      selectedElementId: newState.selectedElementId !== undefined ? newState.selectedElementId : currentState.selectedElementId,
+      selectedElementIds: newState.selectedElementIds !== undefined ? newState.selectedElementIds : currentState.selectedElementIds,
       background: newState.background ?? currentState.background,
       savedColors: newState.savedColors ?? currentState.savedColors,
       savedTextStyles: newState.savedTextStyles ?? currentState.savedTextStyles,
@@ -219,7 +224,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       const newIndex = historyIndex - 1;
       const prevState = history[newIndex];
       setElements(prevState.elements);
-      setSelectedElementId(prevState.selectedElementId);
+      setSelectedElementIds(prevState.selectedElementIds);
       setBackgroundState(prevState.background);
       setSavedColors(prevState.savedColors);
       setSavedTextStyles(prevState.savedTextStyles);
@@ -234,7 +239,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       const newIndex = historyIndex + 1;
       const nextState = history[newIndex];
       setElements(nextState.elements);
-      setSelectedElementId(nextState.selectedElementId);
+      setSelectedElementIds(nextState.selectedElementIds);
       setBackgroundState(nextState.background);
       setSavedColors(nextState.savedColors);
       setSavedTextStyles(nextState.savedTextStyles);
@@ -252,6 +257,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       width: 200,
       height: 100,
       rotation: 0,
+      isLocked: false,
+      isHidden: false,
       data: {
         background: { 
           type: 'solid', 
@@ -313,10 +320,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
     setElements((prev) => {
       const newElements = [...prev, newElement];
-      recordHistory({ elements: newElements, selectedElementId: newElement.id });
+      recordHistory({ elements: newElements, selectedElementIds: [newElement.id] });
       return newElements;
     });
-    setSelectedElementId(newElement.id);
+    setSelectedElementIds([newElement.id]);
   }, [canvasSize.width, canvasSize.height, recordHistory]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>, record = true) => {
@@ -335,21 +342,19 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       finalElements = updatedElements;
       
       if (record) {
-        recordHistory({ elements: finalElements, selectedElementId: id });
+        recordHistory({ elements: finalElements, selectedElementIds: selectedElementIds });
       }
       return finalElements;
     });
-  }, [recordHistory]);
+  }, [recordHistory, selectedElementIds]);
 
   const deleteElement = (id: string) => {
     setElements((prev) => {
       const newElements = prev.filter((el) => el.id !== id);
-      recordHistory({ elements: newElements, selectedElementId: null });
+      recordHistory({ elements: newElements, selectedElementIds: [] });
       return newElements;
     });
-    if(selectedElementId === id) {
-      setSelectedElementId(null);
-    }
+    setSelectedElementIds([]);
   }
 
   const setBackground = (bg: BackgroundStyle) => {
@@ -374,7 +379,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
       
       newElements.splice(newIndex, 0, element);
       
-      recordHistory({ elements: newElements, selectedElementId: id });
+      recordHistory({ elements: newElements, selectedElementIds });
       return newElements;
     });
   }
@@ -382,18 +387,28 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const bringForward = (id: string) => reorderElement(id, 'forward');
   const sendBackward = (id: string) => reorderElement(id, 'backward');
   
-  const selectElement = (id: string) => {
-    setSelectedElementId(id);
+  const selectElement = (id: string, shiftKey = false) => {
+    if (shiftKey) {
+        setSelectedElementIds(prev => {
+            if (prev.includes(id)) {
+                return prev.filter(i => i !== id);
+            } else {
+                return [...prev, id];
+            }
+        });
+    } else {
+        setSelectedElementIds([id]);
+    }
     setActiveTool('select');
   };
 
   const deselectAll = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('aside')) return;
     if (activeTool === 'select') {
-      if (selectedElementId) {
-        recordHistory({ selectedElementId: null });
+      if (selectedElementIds.length > 0) {
+        recordHistory({ selectedElementIds: [] });
       }
-      setSelectedElementId(null);
+      setSelectedElementIds([]);
       return;
     }
     
@@ -457,8 +472,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
                 if (finalElement.data.points && finalElement.data.points.length < 2) {
                     setElements(prev => prev.filter(el => el.id !== finalElement.id));
                 } else {
-                    recordHistory({ elements: elements.map(el => el.id === finalElement.id ? finalElement : el), selectedElementId: finalElement.id });
-                    setSelectedElementId(finalElement.id);
+                    recordHistory({ elements: elements.map(el => el.id === finalElement.id ? finalElement : el), selectedElementIds: [finalElement.id] });
+                    setSelectedElementIds([finalElement.id]);
                 }
             }
             drawingElementRef.current = null;
@@ -472,9 +487,42 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     }
   }
 
-  const getSelectedElement = useCallback(() => {
-    return elements.find(el => el.id === selectedElementId) || null;
-  }, [elements, selectedElementId]);
+  const getSelectedElements = useCallback(() => {
+    return elements.filter(el => selectedElementIds.includes(el.id));
+  }, [elements, selectedElementIds]);
+
+  const toggleLayerProperty = (id: string, property: 'isHidden' | 'isLocked') => {
+    setElements(prev => {
+        const newElements = prev.map(el => {
+            if (el.id === id) {
+                return { ...el, [property]: !el[property] };
+            }
+            return el;
+        });
+        recordHistory({ elements: newElements, selectedElementIds });
+        return newElements;
+    });
+  }
+
+  const toggleLayerVisibility = (id: string) => toggleLayerProperty(id, 'isHidden');
+  const toggleLayerLock = (id: string) => toggleLayerProperty(id, 'isLocked');
+  
+  const reorderLayers = (draggedId: string, targetId: string) => {
+    setElements(prev => {
+        const draggedIndex = prev.findIndex(el => el.id === draggedId);
+        const targetIndex = prev.findIndex(el => el.id === targetId);
+
+        if (draggedIndex === -1 || targetIndex === -1) return prev;
+        
+        const newElements = [...prev];
+        const [draggedItem] = newElements.splice(draggedIndex, 1);
+        newElements.splice(targetIndex, 0, draggedItem);
+        
+        recordHistory({ elements: newElements, selectedElementIds });
+        return newElements;
+    });
+  }
+
 
   // Style Management
   const addSavedColor = (color: string) => {
@@ -497,9 +545,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   }
 
   const addTextStyle = () => {
-    const selectedElement = getSelectedElement();
-    if (selectedElement && selectedElement.type === 'text') {
-        const { data } = selectedElement;
+    const selectedElements = getSelectedElements();
+    if (selectedElements.length === 1 && selectedElements[0].type === 'text') {
+        const { data } = selectedElements[0];
         const newStyle: TextStyle = {
             name: data.text?.substring(0, 20) || 'New Style',
             fontFamily: data.fontFamily || 'Inter',
@@ -526,20 +574,22 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   }
   
   const applyTextStyle = (style: TextStyle) => {
-      const selectedElement = getSelectedElement();
-      if (selectedElement && selectedElement.type === 'text') {
-          updateElement(selectedElement.id, {
-              data: {
-                  ...selectedElement.data,
-                  fontFamily: style.fontFamily,
-                  fontSize: style.fontSize,
-                  fontWeight: style.fontWeight,
-                  fontStyle: style.fontStyle,
-                  letterSpacing: style.letterSpacing,
-                  lineHeight: style.lineHeight,
-              }
-          }, true)
-      }
+      const selectedElements = getSelectedElements();
+      selectedElements.forEach(selectedElement => {
+        if (selectedElement && selectedElement.type === 'text') {
+            updateElement(selectedElement.id, {
+                data: {
+                    ...selectedElement.data,
+                    fontFamily: style.fontFamily,
+                    fontSize: style.fontSize,
+                    fontWeight: style.fontWeight,
+                    fontStyle: style.fontStyle,
+                    letterSpacing: style.letterSpacing,
+                    lineHeight: style.lineHeight,
+                }
+            }, true)
+        }
+      });
   }
 
   const value = {
@@ -547,10 +597,10 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     addElement,
     updateElement,
     deleteElement,
-    selectedElementId,
+    selectedElementIds,
     selectElement,
     deselectAll,
-    getSelectedElement,
+    getSelectedElements,
     canvasSize,
     background,
     setBackground,
@@ -571,6 +621,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
     addTextStyle,
     removeTextStyle,
     applyTextStyle,
+    toggleLayerVisibility,
+    toggleLayerLock,
+    reorderLayers,
   };
   
   if (!isMounted) {

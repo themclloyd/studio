@@ -44,14 +44,16 @@ function pointsToSvgPath(points: { x: number; y: number }[]): string {
 }
 
 const CanvasItem = ({ element }: { element: CanvasElement }) => {
-  const { selectedElementId, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing } = useContext(CanvasContext);
-  const isSelected = selectedElementId === element.id;
+  const { selectedElementIds, selectElement, updateElement, deleteElement, bringForward, sendBackward, isDrawing } = useContext(CanvasContext);
+  const isSelected = selectedElementIds.includes(element.id);
   const itemRef = useRef<HTMLDivElement>(null);
 
+  if (element.isHidden) return null;
+
   const handleSelectAndDragStart = (e: React.MouseEvent) => {
-    if (isDrawing) return;
+    if (isDrawing || element.isLocked) return;
     e.stopPropagation();
-    selectElement(element.id);
+    selectElement(element.id, e.shiftKey);
 
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
@@ -188,7 +190,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     transformOrigin: 'center center',
     outline: isSelected ? '2px solid hsl(var(--ring))' : 'none',
     outlineOffset: '4px',
-    cursor: 'grab',
+    cursor: element.isLocked ? 'not-allowed' : 'grab',
     mixBlendMode: element.data.blendMode || 'normal',
   };
 
@@ -291,7 +293,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       <ContextMenuTrigger asChild>
         <div ref={itemRef} style={wrapperStyle} onMouseDown={handleSelectAndDragStart}>
             {renderElement()}
-            {isSelected && (
+            {isSelected && !element.isLocked && (
               <>
                 <RotationHandle onMouseDown={handleRotateStart}/>
                 <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
