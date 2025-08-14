@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext, useState, useEffect } from 'react';
-import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop } from './CanvasProvider';
+import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -142,7 +142,7 @@ export function PropertiesPanel() {
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign'].includes(prop)) {
+      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
@@ -161,7 +161,7 @@ export function PropertiesPanel() {
   const renderElementProperties = () => {
     if (!selectedElement) return null;
 
-    const hasAppearance = ['rect', 'circle', 'triangle', 'image'].includes(selectedElement.type);
+    const hasAppearance = ['rect', 'circle', 'triangle', 'image', 'text'].includes(selectedElement.type);
     const hasTextProperties = selectedElement.type === 'text';
     const hasPathProperties = selectedElement.type === 'path';
     const hasLineProperties = selectedElement.type === 'line';
@@ -207,17 +207,49 @@ export function PropertiesPanel() {
           </AccordionItem>
         )}
 
-        {(hasAppearance || hasLineProperties) && (
+        {hasAppearance && (
             <AccordionItem value="appearance">
               <AccordionTrigger className='px-6'>Appearance</AccordionTrigger>
               <AccordionContent className="px-6 space-y-4">
-                  <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
+                  {selectedElement.type !== 'text' && (
+                    <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
+                  )}
                    {selectedElement.type === 'rect' && (
                     <div className="space-y-2 pt-4">
                       <Label htmlFor="border-radius">Border Radius ({Math.round(selectedElement.data.borderRadius || 0)})</Label>
                       <Slider id="border-radius" min={0} max={Math.min(selectedElement.width, selectedElement.height) / 2} step={1} value={[selectedElement.data.borderRadius || 0]} onValueChange={([val]) => handleUpdate('borderRadius', val)} />
                     </div>
                   )}
+
+                  <Separator className='my-4' />
+                  <h4 className="font-medium">Stroke</h4>
+
+                  <div className='grid grid-cols-2 gap-4'>
+                    <div>
+                      <Label htmlFor="strokeColor">Color</Label>
+                      <div className="flex items-center gap-2">
+                        <Input id="strokeColor" className="p-1 h-8" type="color" value={selectedElement.data.strokeColor} onChange={(e) => handleUpdate('strokeColor', e.target.value)} />
+                        <Input type="text" value={selectedElement.data.strokeColor} onChange={(e) => handleUpdate('strokeColor', e.target.value)} className="h-8" />
+                      </div>
+                    </div>
+                     <div>
+                        <Label htmlFor="stroke-style">Style</Label>
+                        <Select value={selectedElement.data.strokeStyle || 'solid'} onValueChange={(val: StrokeStyle) => handleUpdate('strokeStyle', val)}>
+                          <SelectTrigger id="stroke-style">
+                            <SelectValue placeholder="Select style" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="solid">Solid</SelectItem>
+                            <SelectItem value="dashed">Dashed</SelectItem>
+                            <SelectItem value="dotted">Dotted</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                  </div>
+                   <div>
+                    <Label htmlFor="stroke-width">Width ({Math.round(selectedElement.data.strokeWidth || 0)})</Label>
+                    <Slider id="stroke-width" min={0} max={50} step={1} value={[selectedElement.data.strokeWidth || 0]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
+                  </div>
               </AccordionContent>
             </AccordionItem>
         )}
@@ -303,7 +335,7 @@ export function PropertiesPanel() {
   };
 
   return (
-    <aside onMouseDown={(e) => e.stopPropagation()} className="hidden lg:flex flex-col w-80 bg-card border-l overflow-y-auto">
+    <aside onMouseDown={(e) => e.stopPropagation()} className="hidden lg:flex flex-col w-80 bg-background border-l overflow-y-auto">
       {selectedElement ? (
         renderElementProperties()
       ) : (
@@ -319,3 +351,5 @@ export function PropertiesPanel() {
     </aside>
   );
 }
+
+    

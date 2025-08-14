@@ -10,6 +10,7 @@ export type FontStyle = 'normal' | 'italic';
 export type TextAlign = 'left' | 'center' | 'right';
 export type BackgroundType = 'solid' | 'gradient' | 'image';
 export type GradientType = 'linear' | 'radial';
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 
 export interface GradientColorStop {
   color: string;
@@ -47,6 +48,8 @@ export interface CanvasElement {
     borderRadius?: number;
     points?: { x: number; y: number }[];
     strokeWidth?: number;
+    strokeColor?: string;
+    strokeStyle?: StrokeStyle;
   };
 }
 
@@ -103,7 +106,7 @@ function getBoundingBox(points: {x:number, y:number}[]) {
 
 const defaultBackground: BackgroundStyle = {
   type: 'solid',
-  value: '#ffffff',
+  value: '#111827',
   gradient: { 
     type: 'linear',
     angle: 90, 
@@ -195,7 +198,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             ]
           } 
         },
-        color: '#000000',
+        color: '#ffffff',
         fillColor: 'transparent',
         fontSize: 24,
         fontFamily: 'Inter',
@@ -204,6 +207,9 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         textAlign: 'left',
         text: 'Hello World',
         borderRadius: 0,
+        strokeWidth: 0,
+        strokeColor: '#ffffff',
+        strokeStyle: 'solid',
         ...data,
       },
     };
@@ -322,7 +328,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
             rotation: 0,
             data: { 
               background: { type: 'solid', value: 'transparent' },
-              color: '#333333',
+              color: '#ffffff',
               fillColor: 'transparent',
               strokeWidth: 4,
               points: [{x: 0, y: 0}]
@@ -408,3 +414,5 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   return <CanvasContext.Provider value={value}><div suppressHydrationWarning>{children}</div></CanvasContext.Provider>;
 };
+
+    

@@ -84,9 +84,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const startX = e.clientX;
     const startY = e.clientY;
     const { x, y, width, height, rotation } = element;
-    
-    const centerX = x + width / 2;
-    const centerY = y + height / 2;
+
     const rad = (rotation * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -97,51 +95,55 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         let dx = moveEvent.clientX - startX;
         let dy = moveEvent.clientY - startY;
 
-        // Rotate mouse delta to align with element's coordinate system
         const rotatedDx = dx * cos + dy * sin;
-        const rotatedDy = dy * cos - dx * sin;
+        const rotatedDy = -dx * sin + dy * cos;
 
         let newWidth = width;
         let newHeight = height;
-
+        let newX = x;
+        let newY = y;
+        
         if (corner.includes('r')) newWidth += rotatedDx;
         if (corner.includes('l')) newWidth -= rotatedDx;
         if (corner.includes('b')) newHeight += rotatedDy;
         if (corner.includes('t')) newHeight -= rotatedDy;
-        
+
         if (newWidth < 10) newWidth = 10;
         if (newHeight < 10) newHeight = 10;
         
         const dw = newWidth - width;
         const dh = newHeight - height;
-
-        let newX = x;
-        let newY = y;
+        const dx_center = (dw/2) * cos - (dh/2) * sin;
+        const dy_center = (dw/2) * sin + (dh/2) * cos;
         
-        if (corner.includes('l')) newX -= (rotatedDx * cos);
-        if (corner.includes('r')) newX += (rotatedDx * cos);
-        if (corner.includes('t')) newX -= (rotatedDy * -sin);
-        if (corner.includes('b')) newX += (rotatedDy * -sin);
+        if (corner.includes('t')) {
+            newX -= dh * sin;
+            newY += dh * cos;
+        }
+        if (corner.includes('l')) {
+            newX -= dw * cos;
+            newY -= dw * sin;
+        }
         
-        if (corner.includes('l')) newY -= (rotatedDx * sin);
-        if (corner.includes('r')) newY += (rotatedDx * sin);
-        if (corner.includes('t')) newY -= (rotatedDy * cos);
-        if (corner.includes('b')) newY += (rotatedDy * cos);
-       
-        const center_x_new = newX + (newWidth / 2);
-        const center_y_new = newY + (newHeight / 2);
-        
-        const center_x_old = centerX;
-        const center_y_old = centerY;
+        const center_x_old = x + width/2;
+        const center_y_old = y + height/2;
+        const center_x_new = newX + newWidth/2;
+        const center_y_new = newY + newHeight/2;
         
         const dcx = center_x_new - center_x_old;
         const dcy = center_y_new - center_y_old;
-        
-        newX = x + (dcx - (dcx*cos - dcy*sin));
-        newY = y + (dcy - (dcx*sin + dcy*cos));
 
-        lastRecordedState = { x: newX, y: newY, width: newWidth, height: newHeight };
-        updateElement(element.id, lastRecordedState, false);
+        newX = x + dcx - (dcx*cos - dcy*sin) + ((dw/2)*cos - (dh/2)*sin - dw/2) ;
+        newY = y + dcy - (dcx*sin + dcy*cos) + ((dw/2)*sin + (dh/2)*cos - dh/2) ;
+
+
+        lastRecordedState = { x: x + dcx, y: y + dcy, width: newWidth, height: newHeight };
+        updateElement(element.id, {
+            width: newWidth,
+            height: newHeight,
+            x: x - (newWidth - width)/2,
+            y: y - (newHeight - height)/2,
+        }, false);
     };
 
     const handleMouseUp = () => {
@@ -197,8 +199,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const wrapperStyle: React.CSSProperties = {
     ...commonStyle,
     transformOrigin: 'center center',
-    outline: isSelected ? '1px solid hsl(var(--ring))' : 'none',
-    outlineOffset: '2px',
+    outline: isSelected ? '2px solid hsl(var(--ring))' : 'none',
+    outlineOffset: '4px',
     cursor: 'grab'
   };
 
@@ -211,7 +213,15 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   };
 
   const renderElement = () => {
-    const contentStyle: React.CSSProperties = { width: '100%', height: '100%', ...getBackgroundStyle(element.data.background) };
+    const strokeWidth = element.data.strokeWidth || 0;
+    const contentStyle: React.CSSProperties = { 
+        width: '100%', 
+        height: '100%', 
+        ...getBackgroundStyle(element.data.background),
+        borderStyle: element.data.strokeStyle,
+        borderWidth: `${strokeWidth}px`,
+        borderColor: element.data.strokeColor,
+    };
 
     switch (element.type) {
       case 'rect':
@@ -231,7 +241,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
                 fontStyle: element.data.fontStyle,
                 textAlign: element.data.textAlign,
                 whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word'
+                wordBreak: 'break-word',
+                WebkitTextStroke: `${strokeWidth}px ${element.data.strokeColor}`,
               }}
             >
               {element.data.text}
@@ -241,7 +252,16 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         return <div style={{ ...contentStyle, backgroundImage: `url(${element.data.src})`, backgroundSize: 'cover', backgroundPosition: 'center' }} draggable="false" />
       case 'triangle':
         return (
-            <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)' }} />
+            <div style={{...contentStyle, clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',  border: 'none' /* Handled by wrapper */ }} >
+                 <div style={{
+                    width: '100%',
+                    height: '100%',
+                    clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
+                    borderStyle: element.data.strokeStyle,
+                    borderWidth: `${strokeWidth}px`,
+                    borderColor: element.data.strokeColor,
+                 }}/>
+            </div>
         )
       case 'line':
         return (
@@ -309,7 +329,7 @@ export function Canvas() {
     <div
       id="canvas"
       ref={canvasRef}
-      className={cn("relative bg-card shadow-lg", {
+      className={cn("relative bg-white shadow-lg", {
         'cursor-crosshair': activeTool === 'pen',
         'cursor-default': activeTool !== 'pen',
       })}
@@ -326,3 +346,5 @@ export function Canvas() {
     </div>
   );
 }
+
+    
