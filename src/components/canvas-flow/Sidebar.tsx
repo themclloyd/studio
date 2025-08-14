@@ -13,6 +13,7 @@ import { Separator } from '../ui/separator';
 import { Input } from '../ui/input';
 import { searchPhotosAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 
 
 const LayerItem = ({ element }: { element: CanvasElement }) => {
@@ -35,7 +36,7 @@ const LayerItem = ({ element }: { element: CanvasElement }) => {
     return (
         <button 
             className={cn("w-full text-left px-2 py-1.5 text-sm flex items-center gap-2 rounded-md", 
-                isSelected ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
+                isSelected ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
             )}
             onClick={() => selectElement(element.id)}
         >
@@ -98,7 +99,7 @@ const PhotosPanel = () => {
             </form>
             <div className="grid grid-cols-2 gap-2">
                 {images.map((img) => (
-                    <button key={img.id} className="w-full overflow-hidden rounded-md border border-border group" onClick={() => addElement('image', { src: img.urls.regular})}>
+                    <button key={img.id} className="w-full overflow-hidden rounded-md border border-transparent hover:border-primary group" onClick={() => addElement('image', { src: img.urls.regular})}>
                         <Image src={img.urls.small} alt={img.alt_description || 'Unsplash Photo'} width={150} height={100} className="object-cover w-full h-full transition-transform group-hover:scale-105" data-ai-hint={img.alt_description} />
                     </button>
                 ))}
@@ -113,40 +114,58 @@ const PhotosPanel = () => {
 
 export function SidebarContent() {
   const { addElement, elements, activeTool, setActiveTool } = useContext(CanvasContext);
+  
+  const sidebarTabs = [
+    { value: 'elements', icon: Shapes, label: 'Elements' },
+    { value: 'layers', icon: Layers, label: 'Layers' },
+    { value: 'text', icon: TypeIcon, label: 'Text' },
+    { value: 'photos', icon: ImageIcon, label: 'Photos' },
+    { value: 'uploads', icon: Upload, label: 'Uploads' },
+  ];
+  
   return (
     <Tabs defaultValue="elements" className="flex flex-col h-full w-full">
-      <div className="p-2">
-        <TabsList className="grid w-full grid-cols-5 h-auto">
-          <TabsTrigger value="elements" className="flex-col gap-1 p-2 h-auto"><Shapes className="h-5 w-5" /> <span className="text-xs mt-1">Elements</span></TabsTrigger>
-          <TabsTrigger value="layers" className="flex-col gap-1 p-2 h-auto"><Layers className="h-5 w-5" /> <span className="text-xs mt-1">Layers</span></TabsTrigger>
-          <TabsTrigger value="text" className="flex-col gap-1 p-2 h-auto"><TypeIcon className="h-5 w-5" /> <span className="text-xs mt-1">Text</span></TabsTrigger>
-          <TabsTrigger value="photos" className="flex-col gap-1 p-2 h-auto"><ImageIcon className="h-5 w-5" /> <span className="text-xs mt-1">Photos</span></TabsTrigger>
-          <TabsTrigger value="uploads" className="flex-col gap-1 p-2 h-auto"><Upload className="h-5 w-5" /> <span className="text-xs mt-1">Uploads</span></TabsTrigger>
-        </TabsList>
+      <div className="p-2 border-b">
+        <TooltipProvider>
+          <TabsList className="grid w-full grid-cols-5 h-auto bg-transparent p-0 gap-1">
+            {sidebarTabs.map(tab => (
+              <Tooltip key={tab.value}>
+                <TooltipTrigger asChild>
+                  <TabsTrigger value={tab.value} className="flex-col h-14 w-full data-[state=active]:bg-secondary data-[state=active]:text-primary-foreground">
+                    <tab.icon className="h-5 w-5" />
+                  </TabsTrigger>
+                </TooltipTrigger>
+                 <TooltipContent side="right" sideOffset={10}>
+                    <p>{tab.label}</p>
+                  </TooltipContent>
+              </Tooltip>
+            ))}
+          </TabsList>
+        </TooltipProvider>
       </div>
       <ScrollArea className="flex-1">
         <TabsContent value="elements" className="p-4 mt-0">
           <div className="space-y-4">
             <div>
-                <h4 className="font-medium mb-2 text-sm text-muted-foreground px-2">Tools</h4>
+                <h4 className="font-medium mb-2 text-sm text-muted-foreground px-1">Tools</h4>
                 <div className="grid grid-cols-1 gap-2">
-                    <Button variant={activeTool === 'pen' ? 'secondary' : 'ghost'} className="h-14 flex-col gap-1 items-start p-2" onClick={() => setActiveTool('pen')}>
+                    <Button variant={activeTool === 'pen' ? 'secondary' : 'ghost'} className="h-auto flex-col items-start p-3 gap-1" onClick={() => setActiveTool('pen')}>
                         <div className="flex items-center gap-2">
                             <PenTool className="h-5 w-5" /> 
                             <span className='font-semibold'>Pen</span>
                         </div>
-                        <span className="text-xs text-muted-foreground font-normal">Draw freeform lines and shapes</span>
+                        <span className="text-xs text-muted-foreground font-normal text-left">Draw freeform lines and shapes</span>
                     </Button>
                 </div>
             </div>
             <Separator />
             <div>
-                <h4 className="font-medium mb-2 text-sm text-muted-foreground px-2">Shapes</h4>
+                <h4 className="font-medium mb-2 text-sm text-muted-foreground px-1">Shapes</h4>
                 <div className="grid grid-cols-2 gap-2">
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('rect', { background: { type: 'solid', value: '#46B5D1'} })}><Square className="h-8 w-8 text-muted-foreground" /> Rect</Button>
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('circle', { background: { type: 'solid', value: '#9F5BBA'} })}><Circle className="h-8 w-8 text-muted-foreground" /> Circle</Button>
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('line', { background: { type: 'solid', value: '#333333'} })}><Minus className="h-8 w-8 text-muted-foreground" /> Line</Button>
-                <Button variant="ghost" className="h-16 flex items-center justify-start gap-2 p-2" onClick={() => addElement('triangle', { background: { type: 'solid', value: '#FBBF24'} })}><Triangle className="h-8 w-8 text-muted-foreground" /> Triangle</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('rect', { background: { type: 'solid', value: '#46B5D1'} })}><Square className="h-8 w-8" /> Rect</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('circle', { background: { type: 'solid', value: '#9F5BBA'} })}><Circle className="h-8 w-8" /> Circle</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('line', { background: { type: 'solid', value: '#ffffff'} })}><Minus className="h-8 w-8" /> Line</Button>
+                  <Button variant="ghost" className="h-16 flex-col items-center justify-center gap-2 p-2" onClick={() => addElement('triangle', { background: { type: 'solid', value: '#FBBF24'} })}><Triangle className="h-8 w-8" /> Triangle</Button>
                 </div>
             </div>
           </div>
@@ -162,19 +181,19 @@ export function SidebarContent() {
         </TabsContent>
         <TabsContent value="text" className="p-4 mt-0">
           <div className="space-y-2">
-            <Button className="w-full text-3xl font-bold h-auto py-3" variant="outline" onClick={() => addElement('text', { text: 'Heading', fontSize: 48, width: 300, height: 60 })}>Add a heading</Button>
-            <Button className="w-full text-xl font-semibold h-auto py-3" variant="outline" onClick={() => addElement('text', { text: 'Subheading', fontSize: 32, width: 250, height: 45 })}>Add a subheading</Button>
-            <Button className="w-full text-base h-auto py-3" variant="outline" onClick={() => addElement('text', { text: 'Some body text', fontSize: 16, width: 200, height: 25 })}>Add body text</Button>
+            <Button className="w-full text-3xl font-bold h-auto py-3" variant="secondary" onClick={() => addElement('text', { text: 'Heading', fontSize: 48, width: 300, height: 60 })}>Add a heading</Button>
+            <Button className="w-full text-xl font-semibold h-auto py-3" variant="secondary" onClick={() => addElement('text', { text: 'Subheading', fontSize: 32, width: 250, height: 45 })}>Add a subheading</Button>
+            <Button className="w-full text-base h-auto py-3" variant="secondary" onClick={() => addElement('text', { text: 'Some body text', fontSize: 16, width: 200, height: 25 })}>Add body text</Button>
           </div>
         </TabsContent>
         <TabsContent value="photos" className="p-0 mt-0">
           <PhotosPanel />
         </TabsContent>
         <TabsContent value="uploads" className="p-4 mt-0">
-            <div className="flex flex-col items-center justify-center h-full border-2 border-dashed border-muted-foreground/30 rounded-lg p-8 text-center">
+            <div className="flex flex-col items-center justify-center h-full border-2 border-dashed border-muted-foreground/30 rounded-lg p-8 text-center mt-4">
               <Upload className="h-10 w-10 text-muted-foreground/50 mb-4" />
-              <Button variant="default" size="sm"><Upload className="mr-2 h-4 w-4" /> Upload Media</Button>
-              <p className="text-xs text-muted-foreground mt-2">Drag & drop images here</p>
+              <h4 className='font-semibold'>Coming Soon!</h4>
+              <p className="text-xs text-muted-foreground mt-2">Local file uploads are under development.</p>
             </div>
         </TabsContent>
       </ScrollArea>
@@ -184,7 +203,7 @@ export function SidebarContent() {
 
 export function Sidebar() {
   return (
-    <aside className="hidden lg:flex flex-col w-80 bg-card border-r shadow-md">
+    <aside className="hidden lg:flex flex-col w-[320px] bg-card border-r shadow-md">
       <SidebarContent />
     </aside>
   );

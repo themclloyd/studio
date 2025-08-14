@@ -62,7 +62,7 @@ export function ColorPaletteSuggester() {
       const newBackground = { ...selectedElement.data.background, type: 'solid' as const, value: color };
       updateElement(selectedElement.id, { data: { ...selectedElement.data, background: newBackground } });
     } else {
-      setBackground({type: 'solid', value: color, gradient: {angle: 90, colors: [color, '#000000']}});
+      setBackground({type: 'solid', value: color, gradient: {angle: 90, colors: [{color, stop:0}, {color:'#000000', stop:100}]}});
     }
     toast({ description: `Color ${color} applied.` });
   };
@@ -70,7 +70,7 @@ export function ColorPaletteSuggester() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="secondary" size="sm">
           <Sparkles className="mr-2 h-4 w-4" />
           AI Colors
         </Button>
@@ -101,7 +101,7 @@ export function ColorPaletteSuggester() {
                     key={color}
                     type="button"
                     onClick={() => applyColor(color)}
-                    className="h-10 w-10 rounded-full border-2 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                    className="h-10 w-10 rounded-full border-2 border-border transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                     style={{ backgroundColor: color }}
                     aria-label={`Apply color ${color}`}
                   />

@@ -1,7 +1,7 @@
 // @/components/canvas-flow/Header.tsx
 'use client';
 
-import { PenTool, Undo, Redo, Download, Share2, PanelLeft } from 'lucide-react';
+import { PenTool, Undo, Redo, Download, Share2, PanelLeft, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { ColorPaletteSuggester } from './ColorPaletteSuggester';
@@ -14,6 +14,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { CanvasContext } from './CanvasProvider';
 import { useContext } from 'react';
 import html2canvas from 'html2canvas';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 
 export function Header() {
   const { undo, redo, canUndo, canRedo } = useContext(CanvasContext);
@@ -22,7 +23,7 @@ export function Header() {
     const canvasElement = document.getElementById('canvas');
     if (canvasElement) {
       html2canvas(canvasElement, {
-        backgroundColor: null, // Use transparent background
+        backgroundColor: null,
         logging: false,
         useCORS: true,
       }).then((canvas) => {
@@ -35,14 +36,19 @@ export function Header() {
   };
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b bg-card px-4 sm:px-6 z-10 shadow-sm">
+    <header className="flex h-16 shrink-0 items-center justify-between border-b bg-card px-4 sm:px-6 z-10">
       <div className="flex items-center gap-2 sm:gap-4">
-        <div className="flex items-center gap-2 text-primary font-bold">
-          <PenTool className="h-6 w-6" />
-          <h1 className="text-xl">CanvasFlow</h1>
+        <div className="flex items-center gap-2 text-primary-foreground font-bold">
+          <div className='p-2 bg-primary rounded-lg'>
+            <PenTool className="h-5 w-5" />
+          </div>
+          <div className='hidden md:flex flex-col'>
+            <h1 className="text-sm font-bold">CanvasFlow</h1>
+            <p className='text-xs font-light text-muted-foreground'>Untitled Design</p>
+          </div>
         </div>
+        <Separator orientation="vertical" className="h-8 mx-2" />
         <div className="hidden md:flex items-center gap-1">
-          <Separator orientation="vertical" className="h-8" />
           <Button variant="ghost" size="icon" onClick={undo} disabled={!canUndo}>
             <Undo className="h-4 w-4" />
             <span className="sr-only">Undo</span>
@@ -55,15 +61,27 @@ export function Header() {
       </div>
       <div className="flex items-center gap-2">
         <ColorPaletteSuggester />
-        <Button variant="ghost" className="hidden sm:inline-flex">
-          <Share2 className="mr-2 h-4 w-4" />
-          Share
-        </Button>
+        
+        <Popover>
+          <PopoverTrigger asChild>
+             <Button variant="ghost">
+              <Share2 className="mr-0 sm:mr-2 h-4 w-4" />
+              <span className='hidden sm:inline'>Share</span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className='w-80'>
+            <div className='space-y-2'>
+              <h4 className='font-medium'>Coming Soon!</h4>
+              <p className='text-sm text-muted-foreground'>Share and collaboration features are currently under development.</p>
+            </div>
+          </PopoverContent>
+        </Popover>
+
         <Button onClick={handleExport}>
-          <Download className="mr-2 h-4 w-4" />
-          Export
+          <Download className="mr-0 sm:mr-2 h-4 w-4" />
+          <span className='hidden sm:inline'>Export</span>
         </Button>
-        <div className="lg:hidden">
+        <div className="lg:hidden ml-2">
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="outline" size="icon">
@@ -71,7 +89,7 @@ export function Header() {
                 <span className="sr-only">Toggle properties panel</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-80 p-0">
+            <SheetContent side="right" className="w-80 p-0 bg-card border-l-0">
                <PropertiesPanel />
             </SheetContent>
           </Sheet>

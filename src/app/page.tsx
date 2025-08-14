@@ -7,11 +7,11 @@ import { PropertiesPanel } from '@/components/canvas-flow/PropertiesPanel';
 export default function Home() {
   return (
     <CanvasProvider>
-      <div className="flex flex-col h-screen w-full bg-background font-sans">
+      <div className="flex flex-col h-screen w-full bg-background font-sans text-foreground">
         <Header />
         <div className="flex flex-1 h-[calc(100vh-4rem)]">
           <Sidebar />
-          <main className="flex-1 flex items-center justify-center p-4 lg:p-8 bg-muted/30 overflow-auto">
+          <main className="flex-1 flex items-center justify-center p-4 lg:p-8 bg-muted/40 overflow-auto">
             <Canvas />
           </main>
           <PropertiesPanel />

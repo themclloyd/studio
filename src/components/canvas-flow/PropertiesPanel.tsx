@@ -18,6 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
 import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
 
 const generateGradientCss = (gradient: BackgroundStyle['gradient']): string => {
   if (!gradient) return '';
@@ -87,8 +88,8 @@ const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate
       </TabsList>
       <TabsContent value="solid" className="pt-4">
         <div className="flex items-center gap-2">
-          <Input id="solid-color" className="p-1 h-8" type="color" value={style.type === 'solid' ? style.value : '#ffffff'} onChange={handleSolidColorChange} />
-          <Input type="text" value={style.type === 'solid' ? style.value : '#ffffff'} onChange={handleSolidColorChange} className="h-8" />
+          <Input id="solid-color" className="p-1 h-8" type="color" value={style.type === 'solid' ? style.value : '#000000'} onChange={handleSolidColorChange} />
+          <Input type="text" value={style.type === 'solid' ? style.value : '#000000'} onChange={handleSolidColorChange} className="h-8" />
         </div>
       </TabsContent>
       <TabsContent value="gradient" className="pt-4 space-y-4">
@@ -136,7 +137,7 @@ const BackgroundPanel = ({ style, onUpdate }: { style: BackgroundStyle, onUpdate
 
 
 export function PropertiesPanel() {
-  const { getSelectedElement, updateElement, background, setBackground } = useContext(CanvasContext);
+  const { getSelectedElement, updateElement, background, setBackground, deleteElement } = useContext(CanvasContext);
   const selectedElement = getSelectedElement();
 
   const handleUpdate = (prop: string, value: any) => {
@@ -167,150 +168,152 @@ export function PropertiesPanel() {
     const hasTransform = selectedElement.type !== 'path';
 
     return (
-      <div className="space-y-6">
-        <div>
-          <h3 className="text-lg font-semibold capitalize">{selectedElement.type} Properties</h3>
-          <p className="text-xs text-muted-foreground">ID: {selectedElement.id}</p>
+      <Accordion type="multiple" defaultValue={['transform', 'appearance', 'text', 'path']} className="w-full">
+        <div className='px-6 pt-6 flex justify-between items-center'>
+            <h3 className="text-lg font-semibold capitalize">{selectedElement.type} Properties</h3>
+            <Button variant="destructive" size="icon" className='h-8 w-8' onClick={() => deleteElement(selectedElement.id)}>
+                <Trash2 className='h-4 w-4' />
+            </Button>
         </div>
-        <Separator />
+        <p className="text-xs text-muted-foreground px-6">ID: {selectedElement.id}</p>
 
         {hasTransform && (
-          <div className="space-y-4">
-            <h4 className="font-medium">Transform</h4>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="x-pos">X</Label>
-                <Input id="x-pos" type="number" value={Math.round(selectedElement.x)} onChange={(e) => handleUpdate('x', parseInt(e.target.value))} />
+          <AccordionItem value="transform">
+            <AccordionTrigger className='px-6'>Transform</AccordionTrigger>
+            <AccordionContent className="px-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="x-pos">X</Label>
+                  <Input id="x-pos" type="number" value={Math.round(selectedElement.x)} onChange={(e) => handleUpdate('x', parseInt(e.target.value))} />
+                </div>
+                <div>
+                  <Label htmlFor="y-pos">Y</Label>
+                  <Input id="y-pos" type="number" value={Math.round(selectedElement.y)} onChange={(e) => handleUpdate('y', parseInt(e.target.value))} />
+                </div>
+                <div>
+                  <Label htmlFor="width">Width</Label>
+                  <Input id="width" type="number" value={Math.round(selectedElement.width)} onChange={(e) => handleUpdate('width', parseInt(e.target.value))} />
+                </div>
+                <div>
+                  <Label htmlFor="height">Height</Label>
+                  <Input id="height" type="number" value={Math.round(selectedElement.height)} onChange={(e) => handleUpdate('height', parseInt(e.target.value))} />
+                </div>
               </div>
               <div>
-                <Label htmlFor="y-pos">Y</Label>
-                <Input id="y-pos" type="number" value={Math.round(selectedElement.y)} onChange={(e) => handleUpdate('y', parseInt(e.target.value))} />
+                <Label htmlFor="rotation">Rotation ({Math.round(selectedElement.rotation)}°)</Label>
+                <Slider id="rotation" min={0} max={360} step={1} value={[selectedElement.rotation]} onValueChange={([val]) => handleUpdate('rotation', val)} />
               </div>
-              <div>
-                <Label htmlFor="width">Width</Label>
-                <Input id="width" type="number" value={Math.round(selectedElement.width)} onChange={(e) => handleUpdate('width', parseInt(e.target.value))} />
-              </div>
-              <div>
-                <Label htmlFor="height">Height</Label>
-                <Input id="height" type="number" value={Math.round(selectedElement.height)} onChange={(e) => handleUpdate('height', parseInt(e.target.value))} />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="rotation">Rotation ({Math.round(selectedElement.rotation)}°)</Label>
-              <Slider id="rotation" min={0} max={360} step={1} value={[selectedElement.rotation]} onValueChange={([val]) => handleUpdate('rotation', val)} />
-            </div>
-          </div>
+            </AccordionContent>
+          </AccordionItem>
         )}
 
         {(hasAppearance || hasLineProperties) && (
-            <>
-                <Separator />
-                <div className="space-y-4">
-                    <h4 className="font-medium">Appearance</h4>
-                     <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
-                </div>
-            </>
-        )}
-        
-        {selectedElement.type === 'rect' && (
-          <div className="space-y-2">
-            <Label htmlFor="border-radius">Border Radius ({Math.round(selectedElement.data.borderRadius || 0)})</Label>
-            <Slider id="border-radius" min={0} max={Math.min(selectedElement.width, selectedElement.height) / 2} step={1} value={[selectedElement.data.borderRadius || 0]} onValueChange={([val]) => handleUpdate('borderRadius', val)} />
-          </div>
+            <AccordionItem value="appearance">
+              <AccordionTrigger className='px-6'>Appearance</AccordionTrigger>
+              <AccordionContent className="px-6 space-y-4">
+                  <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
+                   {selectedElement.type === 'rect' && (
+                    <div className="space-y-2 pt-4">
+                      <Label htmlFor="border-radius">Border Radius ({Math.round(selectedElement.data.borderRadius || 0)})</Label>
+                      <Slider id="border-radius" min={0} max={Math.min(selectedElement.width, selectedElement.height) / 2} step={1} value={[selectedElement.data.borderRadius || 0]} onValueChange={([val]) => handleUpdate('borderRadius', val)} />
+                    </div>
+                  )}
+              </AccordionContent>
+            </AccordionItem>
         )}
 
         {hasTextProperties && (
-          <>
-            <Separator />
-            <div className="space-y-4">
-              <h4 className="font-medium">Text</h4>
-              <div>
-                  <Label htmlFor="color">Color</Label>
-                  <div className="flex items-center gap-2">
-                    <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
-                    <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
+            <AccordionItem value="text">
+                <AccordionTrigger className='px-6'>Text</AccordionTrigger>
+                <AccordionContent className="px-6 space-y-4">
+                  <div>
+                      <Label htmlFor="color">Color</Label>
+                      <div className="flex items-center gap-2">
+                        <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
+                        <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
+                      </div>
                   </div>
-              </div>
-              <div>
-                <Label htmlFor="text-content">Content</Label>
-                <Input id="text-content" type="text" value={selectedElement.data.text} onChange={(e) => handleUpdate('text', e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="font-family">Font</Label>
-                <Select value={selectedElement.data.fontFamily || 'Inter'} onValueChange={(val) => handleUpdate('fontFamily', val)}>
-                  <SelectTrigger id="font-family">
-                    <SelectValue placeholder="Select font" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Inter">Inter</SelectItem>
-                    <SelectItem value="serif">Serif</SelectItem>
-                    <SelectItem value="monospace">Monospace</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="font-size">Font Size</Label>
-                  <Input id="font-size" type="number" value={selectedElement.data.fontSize} onChange={(e) => handleUpdate('fontSize', parseInt(e.target.value))} />
-                </div>
-              </div>
-              <div className='flex gap-2'>
-                <ToggleGroup type="multiple" value={[selectedElement.data.fontWeight || 'normal', selectedElement.data.fontStyle || 'normal']}>
-                  <ToggleGroupItem value="bold" aria-label="Toggle bold" onClick={() => handleToggle('fontWeight', 'bold')} >
-                    <Bold className="h-4 w-4" />
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="italic" aria-label="Toggle italic" onClick={() => handleToggle('fontStyle', 'italic')} >
-                    <Italic className="h-4 w-4" />
-                  </ToggleGroupItem>
-                </ToggleGroup>
-                 <ToggleGroup type="single" value={selectedElement.data.textAlign || 'left'} onValueChange={(value: TextAlign) => value && handleUpdate('textAlign', value)} aria-label="Text alignment">
-                    <ToggleGroupItem value="left" aria-label="Left aligned"><AlignLeft className="h-4 w-4" /></ToggleGroupItem>
-                    <ToggleGroupItem value="center" aria-label="Center aligned"><AlignCenter className="h-4 w-4" /></ToggleGroupItem>
-                    <ToggleGroupItem value="right" aria-label="Right aligned"><AlignRight className="h-4 w-4" /></ToggleGroupItem>
-                </ToggleGroup>
-              </div>
-            </div>
-          </>
+                  <div>
+                    <Label htmlFor="text-content">Content</Label>
+                    <Input id="text-content" type="text" value={selectedElement.data.text} onChange={(e) => handleUpdate('text', e.target.value)} />
+                  </div>
+                  <div>
+                    <Label htmlFor="font-family">Font</Label>
+                    <Select value={selectedElement.data.fontFamily || 'Inter'} onValueChange={(val) => handleUpdate('fontFamily', val)}>
+                      <SelectTrigger id="font-family">
+                        <SelectValue placeholder="Select font" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Inter">Inter</SelectItem>
+                        <SelectItem value="serif">Serif</SelectItem>
+                        <SelectItem value="monospace">Monospace</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="font-size">Font Size</Label>
+                      <Input id="font-size" type="number" value={selectedElement.data.fontSize} onChange={(e) => handleUpdate('fontSize', parseInt(e.target.value))} />
+                    </div>
+                  </div>
+                  <div className='flex gap-2'>
+                    <ToggleGroup type="multiple" value={[selectedElement.data.fontWeight || 'normal', selectedElement.data.fontStyle || 'normal']}>
+                      <ToggleGroupItem value="bold" aria-label="Toggle bold" onClick={() => handleToggle('fontWeight', 'bold')} >
+                        <Bold className="h-4 w-4" />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="italic" aria-label="Toggle italic" onClick={() => handleToggle('fontStyle', 'italic')} >
+                        <Italic className="h-4 w-4" />
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                     <ToggleGroup type="single" value={selectedElement.data.textAlign || 'left'} onValueChange={(value: TextAlign) => value && handleUpdate('textAlign', value)} aria-label="Text alignment">
+                        <ToggleGroupItem value="left" aria-label="Left aligned"><AlignLeft className="h-4 w-4" /></ToggleGroupItem>
+                        <ToggleGroupItem value="center" aria-label="Center aligned"><AlignCenter className="h-4 w-4" /></ToggleGroupItem>
+                        <ToggleGroupItem value="right" aria-label="Right aligned"><AlignRight className="h-4 w-4" /></ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                </AccordionContent>
+            </AccordionItem>
         )}
 
         {hasPathProperties && (
-          <div className="space-y-4">
-              <Separator />
-              <h4 className="font-medium">Path</h4>
-              <div>
-                  <Label htmlFor="color">Stroke Color</Label>
-                  <div className="flex items-center gap-2">
-                    <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
-                    <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
+            <AccordionItem value="path">
+                <AccordionTrigger className='px-6'>Path</AccordionTrigger>
+                <AccordionContent className="px-6 space-y-4">
+                    <div>
+                        <Label htmlFor="color">Stroke Color</Label>
+                        <div className="flex items-center gap-2">
+                          <Input id="color" className="p-1 h-8" type="color" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} />
+                          <Input type="text" value={selectedElement.data.color} onChange={(e) => handleUpdate('color', e.target.value)} className="h-8" />
+                        </div>
+                    </div>
+                  <div>
+                    <Label htmlFor="fillColor">Fill Color</Label>
+                    <div className="flex items-center gap-2">
+                      <Input id="fillColor" className="p-1 h-8" type="color" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} />
+                      <Input type="text" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} className="h-8" />
+                    </div>
                   </div>
-              </div>
-            <div>
-              <Label htmlFor="fillColor">Fill Color</Label>
-              <div className="flex items-center gap-2">
-                <Input id="fillColor" className="p-1 h-8" type="color" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} />
-                <Input type="text" value={selectedElement.data.fillColor} onChange={(e) => handleUpdate('fillColor', e.target.value)} className="h-8" />
-              </div>
-            </div>
-             <Label htmlFor="stroke-width">Stroke Width ({Math.round(selectedElement.data.strokeWidth || 2)})</Label>
-            <Slider id="stroke-width" min={1} max={50} step={1} value={[selectedElement.data.strokeWidth || 2]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
-          </div>
+                   <Label htmlFor="stroke-width">Stroke Width ({Math.round(selectedElement.data.strokeWidth || 2)})</Label>
+                  <Slider id="stroke-width" min={1} max={50} step={1} value={[selectedElement.data.strokeWidth || 2]} onValueChange={([val]) => handleUpdate('strokeWidth', val)} />
+                </AccordionContent>
+            </AccordionItem>
         )}
-      </div>
+      </Accordion>
     );
   };
 
   return (
-    <aside onMouseDown={(e) => e.stopPropagation()} className="hidden lg:flex flex-col w-80 bg-card border-l p-6 overflow-y-auto">
+    <aside onMouseDown={(e) => e.stopPropagation()} className="hidden lg:flex flex-col w-80 bg-card border-l overflow-y-auto">
       {selectedElement ? (
         renderElementProperties()
       ) : (
-        <div className="space-y-6">
-          <h3 className="text-lg font-semibold">Canvas</h3>
-          <Separator />
-           <div className="space-y-4">
-             <h4 className="font-medium">Background</h4>
-              <BackgroundPanel style={background} onUpdate={setBackground} />
-          </div>
+        <div className='p-6'>
+            <h3 className="text-lg font-semibold">Canvas</h3>
+            <Separator className='my-4' />
+            <div className="space-y-4">
+                <h4 className="font-medium">Background</h4>
+                <BackgroundPanel style={background} onUpdate={setBackground} />
+            </div>
         </div>
       )}
     </aside>
