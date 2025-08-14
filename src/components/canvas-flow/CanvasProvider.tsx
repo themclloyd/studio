@@ -54,6 +54,16 @@ export interface TextStyle {
     lineHeight: number;
 }
 
+export interface ImageFilters {
+    blur: number;
+    brightness: number;
+    contrast: number;
+    saturate: number;
+    grayscale: number;
+    sepia: number;
+    invert: number;
+    hueRotate: number;
+}
 
 export interface CanvasElement {
   id: string;
@@ -85,6 +95,7 @@ export interface CanvasElement {
     letterSpacing?: number;
     lineHeight?: number;
     blendMode?: BlendMode;
+    filters?: ImageFilters;
   };
 }
 
@@ -167,6 +178,18 @@ const defaultBackground: BackgroundStyle = {
     ] 
   }
 };
+
+export const defaultFilters: ImageFilters = {
+    blur: 0,
+    brightness: 100,
+    contrast: 100,
+    saturate: 100,
+    grayscale: 0,
+    sepia: 0,
+    invert: 0,
+    hueRotate: 0,
+};
+
 
 export const CanvasProvider = ({ children }: { children: ReactNode }) => {
   const [elements, setElements] = useState<CanvasElement[]>([]);
@@ -284,6 +307,7 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         letterSpacing: 0,
         lineHeight: 1.2,
         blendMode: 'normal',
+        filters: defaultFilters,
         ...data,
       },
     };

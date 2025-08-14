@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext } from 'react';
-import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode, TextStyle } from './CanvasProvider';
+import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign, BlendMode, TextStyle, defaultFilters, ImageFilters } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
-import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Trash2, X } from 'lucide-react';
+import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Trash2, X, RefreshCw } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
@@ -165,7 +165,7 @@ export function PropertiesPanel() {
   
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight', 'blendMode'].includes(prop)) {
+      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight', 'blendMode', 'filters'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } }, true);
       } else {
         updateElement(selectedElement.id, { [prop]: value }, true);
@@ -175,7 +175,7 @@ export function PropertiesPanel() {
   
   const handleUpdateThrottled = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight', 'blendMode'].includes(prop)) {
+      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight', 'blendMode', 'filters'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } }, false);
       } else {
         updateElement(selectedElement.id, { [prop]: value }, false);
@@ -217,9 +217,10 @@ export function PropertiesPanel() {
     const hasPathProperties = selectedElement.type === 'path';
     const hasLineProperties = selectedElement.type === 'line';
     const hasTransform = selectedElement.type !== 'path';
+    const hasImageEffects = selectedElement.type === 'image';
 
     return (
-      <Accordion type="multiple" defaultValue={['transform', 'appearance', 'text', 'path']} className="w-full">
+      <Accordion type="multiple" defaultValue={['transform', 'appearance', 'text', 'path', 'effects']} className="w-full">
         <div className='px-6 pt-6 flex justify-between items-center'>
             <h3 className="text-lg font-semibold capitalize">{selectedElement.type} Properties</h3>
             <Button variant="destructive" size="icon" className='h-8 w-8' onClick={() => deleteElement(selectedElement.id)}>
@@ -277,7 +278,7 @@ export function PropertiesPanel() {
                   </div>
                   <Separator />
 
-                  {selectedElement.type !== 'text' && selectedElement.type !== 'path' && (
+                  {selectedElement.type !== 'text' && selectedElement.type !== 'path' && selectedElement.type !== 'image' && (
                     <>
                       <BackgroundPanel style={selectedElement.data.background!} onUpdate={(newStyle) => handleUpdate('background', newStyle)} />
                       <SavedColorSwatches onSelectColor={handleApplySavedColor} />
@@ -320,6 +321,50 @@ export function PropertiesPanel() {
                     <Slider id="stroke-width" min={0} max={50} step={1} value={[selectedElement.data.strokeWidth || 0]} onValueChange={([val]) => handleUpdateThrottled('strokeWidth', val)} onValueCommit={([val]) => handleUpdate('strokeWidth', val)} />
                   </div>
               </AccordionContent>
+            </AccordionItem>
+        )}
+
+        {hasImageEffects && (
+            <AccordionItem value="effects">
+                <AccordionTrigger className='px-6'>Effects</AccordionTrigger>
+                <AccordionContent className="px-6 space-y-4">
+                    <div className='flex justify-between items-center'>
+                         <h4 className="font-medium">Image Filters</h4>
+                         <Button variant="ghost" size="icon" onClick={() => handleUpdate('filters', defaultFilters)}>
+                            <RefreshCw className='h-4 w-4'/>
+                         </Button>
+                    </div>
+                    {(Object.keys(defaultFilters) as Array<keyof ImageFilters>).map(key => {
+                        const filters = selectedElement.data.filters || defaultFilters;
+                        const value = filters[key];
+                        const def = defaultFilters[key];
+                        let min = 0, max = 200, step = 1;
+                        if (key === 'blur') { max = 20; }
+                        if (key === 'hueRotate') { max = 360; }
+
+                        const handleFilterChange = (val: number) => {
+                            handleUpdateThrottled('filters', { ...filters, [key]: val });
+                        }
+                        const handleFilterCommit = (val: number) => {
+                             handleUpdate('filters', { ...filters, [key]: val });
+                        }
+
+                        return (
+                            <div key={key} className="space-y-2">
+                                <Label htmlFor={`filter-${key}`} className='capitalize'>{key} ({value})</Label>
+                                <Slider 
+                                    id={`filter-${key}`} 
+                                    min={min} 
+                                    max={max} 
+                                    step={step} 
+                                    value={[value]} 
+                                    onValueChange={([val]) => handleFilterChange(val)}
+                                    onValueCommit={([val]) => handleFilterCommit(val)}
+                                />
+                            </div>
+                        )
+                    })}
+                </AccordionContent>
             </AccordionItem>
         )}
 

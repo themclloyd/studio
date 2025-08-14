@@ -255,6 +255,22 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     return { background: bg.value };
   };
 
+  const getFilterStyle = () => {
+    if (element.type !== 'image' || !element.data.filters) return {};
+    const { blur, brightness, contrast, saturate, grayscale, sepia, invert, hueRotate } = element.data.filters;
+    const filterString = [
+      `blur(${blur}px)`,
+      `brightness(${brightness}%)`,
+      `contrast(${contrast}%)`,
+      `saturate(${saturate}%)`,
+      `grayscale(${grayscale}%)`,
+      `sepia(${sepia}%)`,
+      `invert(${invert}%)`,
+      `hue-rotate(${hueRotate}deg)`,
+    ].join(' ');
+    return { filter: filterString };
+  };
+
   const renderElement = () => {
     const strokeWidth = element.data.strokeWidth || 0;
     const contentStyle: React.CSSProperties = { 
@@ -264,6 +280,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         borderStyle: element.data.strokeStyle,
         borderWidth: `${strokeWidth}px`,
         borderColor: element.data.strokeColor,
+        ...getFilterStyle(),
     };
 
     switch (element.type) {
