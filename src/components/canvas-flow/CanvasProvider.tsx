@@ -50,6 +50,8 @@ export interface CanvasElement {
     strokeWidth?: number;
     strokeColor?: string;
     strokeStyle?: StrokeStyle;
+    letterSpacing?: number;
+    lineHeight?: number;
   };
 }
 
@@ -210,6 +212,8 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
         strokeWidth: 0,
         strokeColor: '#ffffff',
         strokeStyle: 'solid',
+        letterSpacing: 0,
+        lineHeight: 1.2,
         ...data,
       },
     };
@@ -414,5 +418,3 @@ export const CanvasProvider = ({ children }: { children: ReactNode }) => {
 
   return <CanvasContext.Provider value={value}><div suppressHydrationWarning>{children}</div></CanvasContext.Provider>;
 };
-
-    

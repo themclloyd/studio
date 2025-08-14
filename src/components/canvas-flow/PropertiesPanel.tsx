@@ -2,7 +2,7 @@
 'use client';
 
 import { useContext, useState, useEffect } from 'react';
-import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle } from './CanvasProvider';
+import { CanvasContext, BackgroundStyle, BackgroundType, GradientType, GradientColorStop, StrokeStyle, TextAlign } from './CanvasProvider';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -142,7 +142,7 @@ export function PropertiesPanel() {
 
   const handleUpdate = (prop: string, value: any) => {
     if (selectedElement) {
-      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle'].includes(prop)) {
+      if (['background', 'color', 'fillColor', 'fontSize', 'text', 'borderRadius', 'strokeWidth', 'fontFamily', 'fontWeight', 'fontStyle', 'textAlign', 'strokeColor', 'strokeStyle', 'letterSpacing', 'lineHeight'].includes(prop)) {
         updateElement(selectedElement.id, { data: { ...selectedElement.data, [prop]: value } });
       } else {
         updateElement(selectedElement.id, { [prop]: value });
@@ -288,6 +288,14 @@ export function PropertiesPanel() {
                       <Input id="font-size" type="number" value={selectedElement.data.fontSize} onChange={(e) => handleUpdate('fontSize', parseInt(e.target.value))} />
                     </div>
                   </div>
+                   <div className="space-y-2">
+                      <Label htmlFor="letter-spacing">Letter Spacing ({selectedElement.data.letterSpacing || 0}px)</Label>
+                      <Slider id="letter-spacing" min={-10} max={20} step={0.1} value={[selectedElement.data.letterSpacing || 0]} onValueChange={([val]) => handleUpdate('letterSpacing', val)} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="line-height">Line Height ({selectedElement.data.lineHeight || 1.2})</Label>
+                      <Slider id="line-height" min={0.5} max={3} step={0.1} value={[selectedElement.data.lineHeight || 1.2]} onValueChange={([val]) => handleUpdate('lineHeight', val)} />
+                    </div>
                   <div className='flex gap-2'>
                     <ToggleGroup type="multiple" value={[selectedElement.data.fontWeight || 'normal', selectedElement.data.fontStyle || 'normal']}>
                       <ToggleGroupItem value="bold" aria-label="Toggle bold" onClick={() => handleToggle('fontWeight', 'bold')} >
@@ -351,5 +359,3 @@ export function PropertiesPanel() {
     </aside>
   );
 }
-
-    

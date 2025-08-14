@@ -100,6 +100,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
         let newWidth = width;
         let newHeight = height;
+        let newX = x;
+        let newY = y;
         
         if (corner.includes('r')) newWidth += rotatedDx;
         if (corner.includes('l')) newWidth -= rotatedDx;
@@ -109,11 +111,18 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         if (newWidth < 10) newWidth = 10;
         if (newHeight < 10) newHeight = 10;
         
-        const dw = newWidth - width;
-        const dh = newHeight - height;
+        // Adjust position to keep the center fix
+        const center_x = x + width / 2;
+        const center_y = y + height / 2;
+        const delta_w_half = (newWidth - width) / 2;
+        const delta_h_half = (newHeight - height) / 2;
+
+        const cornerDx = (corner.includes('l') ? -delta_w_half : delta_w_half);
+        const cornerDy = (corner.includes('t') ? -delta_h_half : delta_h_half);
         
-        const newX = x - (dw/2 * cos - dh/2 * sin);
-        const newY = y - (dw/2 * sin + dh/2 * cos);
+        newX = center_x + (cornerDx * cos - cornerDy * sin) - newWidth / 2;
+        newY = center_y + (cornerDx * sin + cornerDy * cos) - newHeight / 2;
+
 
         lastRecordedState = { x: newX, y: newY, width: newWidth, height: newHeight };
         updateElement(element.id, lastRecordedState, false);
@@ -221,6 +230,8 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
                 fontWeight: element.data.fontWeight,
                 fontStyle: element.data.fontStyle,
                 textAlign: element.data.textAlign,
+                letterSpacing: `${element.data.letterSpacing || 0}px`,
+                lineHeight: element.data.lineHeight || 1.2,
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
                 WebkitTextStroke: `${strokeWidth}px ${element.data.strokeColor}`,
