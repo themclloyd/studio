@@ -56,19 +56,23 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
     const { x: initialElementX, y: initialElementY } = element;
+    
+    let lastRecordedX = initialElementX;
+    let lastRecordedY = initialElementY;
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = moveEvent.clientX - initialMouseX;
       const dy = moveEvent.clientY - initialMouseY;
-      updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
+      lastRecordedX = initialElementX + dx;
+      lastRecordedY = initialElementY + dy;
+      updateElement(element.id, { x: lastRecordedX, y: lastRecordedY }, false);
     };
 
-    const handleMouseUp = (upEvent: MouseEvent) => {
-      const finalDx = upEvent.clientX - initialMouseX;
-      const finalDy = upEvent.clientY - initialMouseY;
+    const handleMouseUp = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
-      updateElement(element.id, { x: initialElementX + finalDx, y: initialElementY + finalDy }, true);
+      // Final update to record history
+      updateElement(element.id, { x: lastRecordedX, y: lastRecordedY }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -77,63 +81,76 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
   
   const handleResizeStart = (e: React.MouseEvent, corner: 'tl' | 'tr' | 'bl' | 'br') => {
     e.stopPropagation();
-    const initialMouseX = e.clientX;
-    const initialMouseY = e.clientY;
+    const startX = e.clientX;
+    const startY = e.clientY;
     const { x, y, width, height, rotation } = element;
-
+    
+    const centerX = x + width / 2;
+    const centerY = y + height / 2;
     const rad = (rotation * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
 
+    let lastRecordedState = { x, y, width, height };
+
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const dx = moveEvent.clientX - initialMouseX;
-      const dy = moveEvent.clientY - initialMouseY;
+        let dx = moveEvent.clientX - startX;
+        let dy = moveEvent.clientY - startY;
 
-      const rotatedDx = dx * cos + dy * sin;
-      const rotatedDy = dy * cos - dx * sin;
+        // Rotate mouse delta to align with element's coordinate system
+        const rotatedDx = dx * cos + dy * sin;
+        const rotatedDy = dy * cos - dx * sin;
 
-      let newWidth = width;
-      let newHeight = height;
-      let newX = x;
-      let newY = y;
-      
-      const pivotX = x + width / 2;
-      const pivotY = y + height / 2;
+        let newWidth = width;
+        let newHeight = height;
 
-      if (corner.includes('r')) newWidth += rotatedDx;
-      if (corner.includes('l')) newWidth -= rotatedDx;
-      if (corner.includes('b')) newHeight += rotatedDy;
-      if (corner.includes('t')) newHeight -= rotatedDy;
+        if (corner.includes('r')) newWidth += rotatedDx;
+        if (corner.includes('l')) newWidth -= rotatedDx;
+        if (corner.includes('b')) newHeight += rotatedDy;
+        if (corner.includes('t')) newHeight -= rotatedDy;
+        
+        if (newWidth < 10) newWidth = 10;
+        if (newHeight < 10) newHeight = 10;
+        
+        const dw = newWidth - width;
+        const dh = newHeight - height;
 
-      if (newWidth < 10) newWidth = 10;
-      if (newHeight < 10) newHeight = 10;
-      
-      const widthChange = newWidth - width;
-      const heightChange = newHeight - height;
-      
-      newX = x - (widthChange / 2);
-      newY = y - (heightChange / 2);
-      
-      const rotatedXAdjustment = (widthChange / 2) * (1-cos) - (heightChange / 2) * sin;
-      const rotatedYAdjustment = (heightChange / 2) * (1-cos) + (widthChange / 2) * sin;
-      
-      if (corner.includes('l')) {
-        newX = pivotX - (width / 2 - rotatedDx) * cos - (height / 2) * sin - newWidth / 2;
-        newY = pivotY - (width / 2 - rotatedDx) * sin + (height / 2) * cos - newHeight / 2;
-      }
-      if (corner.includes('t')) {
-         newX = pivotX - (width / 2) * cos - (height / 2 - rotatedDy) * sin - newWidth / 2;
-         newY = pivotY - (width / 2) * sin + (height / 2 - rotatedDy) * cos - newHeight / 2;
-      }
+        let newX = x;
+        let newY = y;
+        
+        if (corner.includes('l')) newX -= (rotatedDx * cos);
+        if (corner.includes('r')) newX += (rotatedDx * cos);
+        if (corner.includes('t')) newX -= (rotatedDy * -sin);
+        if (corner.includes('b')) newX += (rotatedDy * -sin);
+        
+        if (corner.includes('l')) newY -= (rotatedDx * sin);
+        if (corner.includes('r')) newY += (rotatedDx * sin);
+        if (corner.includes('t')) newY -= (rotatedDy * cos);
+        if (corner.includes('b')) newY += (rotatedDy * cos);
+       
+        const center_x_new = newX + (newWidth / 2);
+        const center_y_new = newY + (newHeight / 2);
+        
+        const center_x_old = centerX;
+        const center_y_old = centerY;
+        
+        const dcx = center_x_new - center_x_old;
+        const dcy = center_y_new - center_y_old;
+        
+        newX = x + (dcx - (dcx*cos - dcy*sin));
+        newY = y + (dcy - (dcx*sin + dcy*cos));
 
-      updateElement(element.id, { width: newWidth, height: newHeight, x: newX, y: newY }, false);
+        lastRecordedState = { x: newX, y: newY, width: newWidth, height: newHeight };
+        updateElement(element.id, lastRecordedState, false);
     };
-    
+
     const handleMouseUp = () => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
-        updateElement(element.id, { width: element.width, height: element.height, x: element.x, y: element.y }, true);
+        // Final update to record history
+        updateElement(element.id, lastRecordedState, true);
     };
+
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
   };
@@ -148,17 +165,22 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
     const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
     const initialRotation = element.rotation;
 
+    let lastRecordedRotation = initialRotation;
+
     const handleMouseMove = (moveEvent: MouseEvent) => {
         const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
         const rotation = initialRotation + (currentAngle - startAngle);
+        lastRecordedRotation = rotation;
         updateElement(element.id, { rotation }, false);
     };
 
     const handleMouseUp = () => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
-        updateElement(element.id, { rotation: element.rotation }, true);
+        // Final update to record history
+        updateElement(element.id, { rotation: lastRecordedRotation }, true);
     };
+
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
   };
