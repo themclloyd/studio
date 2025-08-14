@@ -55,8 +55,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
     const initialMouseX = e.clientX;
     const initialMouseY = e.clientY;
-    const initialElementX = element.x;
-    const initialElementY = element.y;
+    const { x: initialElementX, y: initialElementY } = element;
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const dx = moveEvent.clientX - initialMouseX;
@@ -64,10 +63,12 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       updateElement(element.id, { x: initialElementX + dx, y: initialElementY + dy }, false);
     };
 
-    const handleMouseUp = () => {
+    const handleMouseUp = (upEvent: MouseEvent) => {
+      const finalDx = upEvent.clientX - initialMouseX;
+      const finalDy = upEvent.clientY - initialMouseY;
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
-      updateElement(element.id, { x: element.x, y: element.y }, true);
+      updateElement(element.id, { x: initialElementX + finalDx, y: initialElementY + finalDy }, true);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -95,21 +96,37 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       let newHeight = height;
       let newX = x;
       let newY = y;
+      
+      const pivotX = x + width / 2;
+      const pivotY = y + height / 2;
 
       if (corner.includes('r')) newWidth += rotatedDx;
-      if (corner.includes('l')) {
-          newWidth -= rotatedDx;
-          newX += dx;
-      }
+      if (corner.includes('l')) newWidth -= rotatedDx;
       if (corner.includes('b')) newHeight += rotatedDy;
-      if (corner.includes('t')) {
-          newHeight -= rotatedDy;
-          newY += dy;
-      }
+      if (corner.includes('t')) newHeight -= rotatedDy;
+
+      if (newWidth < 10) newWidth = 10;
+      if (newHeight < 10) newHeight = 10;
       
-      if (newWidth > 10 && newHeight > 10) {
-        updateElement(element.id, { width: newWidth, height: newHeight, x: newX, y: newY }, false);
+      const widthChange = newWidth - width;
+      const heightChange = newHeight - height;
+      
+      newX = x - (widthChange / 2);
+      newY = y - (heightChange / 2);
+      
+      const rotatedXAdjustment = (widthChange / 2) * (1-cos) - (heightChange / 2) * sin;
+      const rotatedYAdjustment = (heightChange / 2) * (1-cos) + (widthChange / 2) * sin;
+      
+      if (corner.includes('l')) {
+        newX = pivotX - (width / 2 - rotatedDx) * cos - (height / 2) * sin - newWidth / 2;
+        newY = pivotY - (width / 2 - rotatedDx) * sin + (height / 2) * cos - newHeight / 2;
       }
+      if (corner.includes('t')) {
+         newX = pivotX - (width / 2) * cos - (height / 2 - rotatedDy) * sin - newWidth / 2;
+         newY = pivotY - (width / 2) * sin + (height / 2 - rotatedDy) * cos - newHeight / 2;
+      }
+
+      updateElement(element.id, { width: newWidth, height: newHeight, x: newX, y: newY }, false);
     };
     
     const handleMouseUp = () => {
@@ -157,7 +174,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
 
   const wrapperStyle: React.CSSProperties = {
     ...commonStyle,
-    transformOrigin: element.type === 'line' || element.type === 'path' ? 'top left' : 'center center',
+    transformOrigin: 'center center',
     outline: isSelected ? '1px solid hsl(var(--ring))' : 'none',
     outlineOffset: '2px',
     cursor: 'grab'
@@ -213,7 +230,7 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
         return (
           <svg
             viewBox={`0 0 ${element.width} ${element.height}`}
-            style={{ width: '100%', height: '100%', overflow: 'visible' }}
+            style={{ width: '100%', height: '100%', overflow: 'visible', position: 'absolute', left: 0, top: 0 }}
           >
             <path
               d={pointsToSvgPath(element.data.points)}
@@ -235,21 +252,13 @@ const CanvasItem = ({ element }: { element: CanvasElement }) => {
       <ContextMenuTrigger asChild>
         <div ref={itemRef} style={wrapperStyle} onMouseDown={handleSelectAndDragStart}>
             {renderElement()}
-            {isSelected && element.type !== 'path' && (
+            {isSelected && (
               <>
                 <RotationHandle onMouseDown={handleRotateStart}/>
                 <ResizeHandle className="top-0 left-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'tl')} />
                 <ResizeHandle className="top-0 right-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'tr')} />
                 <ResizeHandle className="bottom-0 left-0 cursor-nesw-resize" onMouseDown={(e) => handleResizeStart(e, 'bl')} />
                 <ResizeHandle className="bottom-0 right-0 cursor-nwse-resize" onMouseDown={(e) => handleResizeStart(e, 'br')} />
-              </>
-            )}
-             {isSelected && element.type === 'path' && (
-              <>
-                <ResizeHandle className="top-0 left-0 cursor-move" onMouseDown={(e) => {}} />
-                <ResizeHandle className="top-0 right-0 cursor-move" onMouseDown={(e) => {}} />
-                <ResizeHandle className="bottom-0 left-0 cursor-move" onMouseDown={(e) => {}} />
-                <ResizeHandle className="bottom-0 right-0 cursor-move" onMouseDown={(e) => {}} />
               </>
             )}
         </div>
